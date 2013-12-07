@@ -1,0 +1,106 @@
+<html>
+<head>
+	<title>Martian Dice</title>
+	<script type="text/javascript" src="./js/jquery.min.js"></script>
+</head>
+<body>
+<b>Martian Dice - Christmas Edition</b>
+<div id = "current_player"></div>
+<div id = "dice">
+	<div id = "locked" style="height:92px;"></div>
+	<div id = "free"   style="height:92px;"></div>
+</div>
+<div id = "score"></div>
+<div id = "last_move"></div>
+<div id = "ui">
+	<button id = "roll" onclick="roll()">Roll</button>
+	<button id = "keepdeathray" onclick="keep('deathray')">Keep Deathray(s)</button>
+	<button id = "keepchicken" onclick="keep('chicken')">Keep Raindeer(s)</button>
+	<button id = "keepcow" onclick="keep('cow')">Keep Santa(s)</button>
+	<button id = "keephuman" onclick="keep('human')">Keep Snowperson(s)</button>
+	<button id = "pass" onclick="pass()">Pass</button>
+	<button id = "next" onclick="next_move()">Next</button>
+</div>
+<div id = "scores"></div>
+<div>
+	<button id = "new_game" onclick="new_game()">New Game</button>
+</div>
+<script type="text/javascript">	
+	function roll() {
+	  $("#ui button").attr("disabled", true);
+	  console.log("roll")
+      $.get('./roll', null, 
+        function(data) {
+        	console.log(data);
+        	update(data);
+        }, "json");
+    }
+    function pass() {
+	  $("#ui button").attr("disabled", true);
+      console.log("pass")
+      $.get('./pass', null, 
+        function(data) {
+        	console.log(data);
+        	update(data);
+        }, "json");
+    }
+    function next_move() {
+	  $("#ui button").attr("disabled", true);
+      console.log("next")
+      $.get('./next', null, 
+        function(data) {
+        	console.log(data);
+        	update(data);
+        }, "json");
+    }
+    function keep(type) {
+  	    $("#ui button").attr("disabled", true);
+    	console.log("keep" + type);
+    	$.get('./keep/'+type, null, 
+        function(data) {
+        	console.log(data);
+        	update(data);
+        }, "json");
+    }
+    function new_game() {
+  	    $("#ui button").attr("disabled", true);
+    	console.log("new_game");
+    	$.get('./new_game', null, 
+        function(data) {
+        	console.log(data);
+        	update(data);
+        }, "json");
+    }
+    function update(state) {
+    	console.log(state.valid_moves);
+    	console.log(state.locked.join(", "));
+    	console.log(state.player);
+    	$("#current_player").text("Current Player: "+ state.player);
+    	$("#score").text("Score: "+ state.score);
+    	$("#locked").html("Locked:<br><img height='75%' src='gfx/"+ state.locked.join("icon.png'> <img height='75%' src='gfx/") + "icon.png'>");
+    	$("#free").html("Free:<br><img height='75%' src='gfx/"+ state.free.join("icon.png'> <img height='75%' src='gfx/") + "icon.png'>");
+    	$("#last_move").text("Last move: "+ state.last_move.join(" "));
+    	$.each(state.valid_moves, function(i) 
+    		{ 
+    			$("#"+state.valid_moves[i].join("")).attr("disabled", false);
+    		}
+    	);
+    	$("#scores").text( function() { 
+    		var t = "Overall scores: ";
+    		$.each(state.overall_score, function(i) {
+    			t += state.overall_score[i].join(": ");
+    			t += " -- "
+    		});
+    		return t;
+    	});
+    }
+    $(document).ready(function() {
+	    $("#ui button").attr("disabled", true); 
+    	$.get('./state', null, 
+        function(data) {
+        	update(data);
+        }, "json");
+    });
+</script>
+</body>
+</html>
