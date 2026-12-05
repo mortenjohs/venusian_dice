@@ -8,6 +8,7 @@ const deathray = { one: 'Death ray', many: 'Death rays' }
 export const en: Strings = {
   lang: 'en',
   page: {
+    by: 'by',
     newGame: 'New game',
     howToPlay: 'How to play',
     about: 'About',

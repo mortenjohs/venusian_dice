@@ -16,6 +16,8 @@ export type FaceNames = Record<Face, FaceText>
 
 /** Text of the static page (index.html), by its data-i18n key. */
 export interface PageText {
+  /** Before the author's name under the title: "by mortenjohs". */
+  by: string
   newGame: string
   howToPlay: string
   about: string

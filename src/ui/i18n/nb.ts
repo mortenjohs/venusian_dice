@@ -9,6 +9,7 @@ const deathray = { one: 'Dødsstråle', many: 'Dødsstråler' }
 export const nb: Strings = {
   lang: 'nb',
   page: {
+    by: 'av',
     newGame: 'Nytt spill',
     howToPlay: 'Slik spiller du',
     about: 'Om',

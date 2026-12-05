@@ -13,6 +13,7 @@ const de = (word: string) => (/^[aeiouyàâéèêh]/i.test(word) ? `d’${word}`
 export const fr: Strings = {
   lang: 'fr',
   page: {
+    by: 'par',
     newGame: 'Nouvelle partie',
     howToPlay: 'Règles',
     about: 'À propos',
