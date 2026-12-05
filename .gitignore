@@ -1,0 +1,4 @@
+gems/
+*.zip
+*exe
+*.app/
