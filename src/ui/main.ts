@@ -16,6 +16,8 @@ import {
   humanName,
   isDefaultHuman,
   isDefaultName,
+  shuffled,
+  translatedName,
   type AiSpeed,
   type LogEntry,
   loadOptions,
@@ -118,6 +120,7 @@ function isHumanTurn(): boolean {
 function startGame(newSetup: Setup): void {
   epoch++
   setup = structuredClone(newSetup)
+  if (setup.randomOrder) setup.seats = shuffled(setup.seats)
   const players = setup.seats.map((seat, i) => new Player(`p${i}`, null, seat.name))
   gm = new GameManager(players, { targetScore: setup.targetScore })
   log = []
@@ -387,9 +390,10 @@ function updateSeatButtons(): void {
 
 function openNewGame(): void {
   // Default human names in the current language ("Player 2" becomes "Joueur 2").
-  const seats = setup.seats.map((seat, i) => (seat.kind === 'human' && isDefaultHuman(seat.name) ? { ...seat, name: humanName(i) } : seat))
+  const seats = setup.seats.map((seat) => (seat.kind === 'human' ? { ...seat, name: translatedName(seat.name) } : seat))
   $('seat-list').replaceChildren(...seats.map(seatRow))
   $<HTMLInputElement>('target').value = String(setup.targetScore)
+  $<HTMLInputElement>('random-order').checked = !!setup.randomOrder
   updateSeatButtons()
   newDialog.showModal()
 }
@@ -409,7 +413,7 @@ $('form-new').addEventListener('submit', (event) => {
   })
   const target = Math.round(Number($<HTMLInputElement>('target').value))
   newDialog.close()
-  startGame({ seats, targetScore: Number.isFinite(target) && target > 0 ? target : 25 })
+  startGame({ seats, targetScore: Number.isFinite(target) && target > 0 ? target : 25, randomOrder: $<HTMLInputElement>('random-order').checked })
 })
 
 // --- Options and rules -----------------------------------------------------------
@@ -442,7 +446,7 @@ languageSelect.addEventListener('change', () => {
   saveOptions(options)
   setLanguage(resolveLanguage(options.language))
   // Default player names follow the language: "Player 1" becomes "Joueur 1".
-  setup.seats = setup.seats.map((seat, i) => (seat.kind === 'human' && isDefaultHuman(seat.name) ? { ...seat, name: humanName(i) } : seat))
+  setup.seats = setup.seats.map((seat) => (seat.kind === 'human' ? { ...seat, name: translatedName(seat.name) } : seat))
   saveSession({ setup, game: gm.toJSON(), log })
   fillOptions()
   draw()

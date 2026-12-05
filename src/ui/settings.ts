@@ -48,8 +48,27 @@ export function resolveTheme(setting: ThemeSetting, today = new Date()): ThemeId
 }
 
 export interface Setup {
+  /** In playing order. */
   seats: Seat[]
   targetScore: number
+  /** Shuffle the seats when a game starts: playing last is an advantage. */
+  randomOrder?: boolean
+}
+
+/** The seats in a random order (Fisher–Yates). */
+export function shuffled<T>(items: readonly T[], rng: () => number = Math.random): T[] {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[out[i], out[j]] = [out[j]!, out[i]!]
+  }
+  return out
+}
+
+/** A default human name in the current language, keeping its number: "Player 2" → "Joueur 2". Others unchanged. */
+export function translatedName(name: string): string {
+  const number = /(\d+)$/.exec(name)
+  return number && isDefaultHumanName(name) ? t.playerName(Number(number[1])) : name
 }
 
 export type LogKind = 'roll' | 'keep' | 'bank' | 'bust' | 'end'

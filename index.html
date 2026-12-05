@@ -78,10 +78,11 @@
 <dialog id="dlg-new" aria-labelledby="dlg-new-title">
 	<form method="dialog" id="form-new">
 		<h2 id="dlg-new-title" data-i18n="newGame">New game</h2>
-		<p class="muted" data-i18n="newGameIntro">Play on one device: mix humans and AIs in any order. Seats play in this order.</p>
+		<p class="muted" data-i18n="newGameIntro">Play on one device: mix humans and AIs in any order. Seats play in this order, unless the order is random.</p>
 		<ol id="seat-list"></ol>
 		<button id="btn-add-seat" type="button" data-i18n="addPlayer">Add player</button>
 		<label class="row"><span data-i18n="firstTo">First to</span> <input id="target" type="number" min="5" max="100" step="1" required> <span data-i18n="points">points</span></label>
+		<label class="row"><input type="checkbox" id="random-order"> <span data-i18n="randomOrder">Random order (playing last is an advantage)</span></label>
 		<div class="dialog-actions">
 			<button value="cancel" type="button" id="btn-new-cancel" data-i18n="cancel">Cancel</button>
 			<button value="start" class="primary" id="btn-new-start" data-i18n="startGame">Start game</button>

@@ -37,6 +37,7 @@ export interface PageText {
   newGameIntro: string
   addPlayer: string
   firstTo: string
+  randomOrder: string
   points: string
   cancel: string
   startGame: string
