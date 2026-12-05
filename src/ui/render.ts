@@ -15,6 +15,8 @@ export interface ViewModel {
   /** Moves the person at the device may make now (empty during AI turns). */
   humanMoves: readonly Move[]
   aiThinking: boolean
+  /** An AI has chosen to end its turn and waits for the person at the device to continue, so its result stays in view. */
+  aiTurnDone: boolean
   /** Animate the free dice (they were just rolled). */
   justRolled: boolean
   /** Tanks just rolled: shown in the rolled area for a moment before they move to the kept area. */
@@ -75,7 +77,7 @@ export function render(vm: ViewModel): void {
   $('table').classList.toggle('ai-turn', !gm.isOver && vm.seats[gm.currentIndex]?.kind !== 'human')
 }
 
-function renderStatus({ gm, seats, aiThinking }: ViewModel): void {
+function renderStatus({ gm, seats, theme, aiThinking, aiTurnDone }: ViewModel): void {
   const status = $('status')
   status.className = ''
   status.replaceChildren()
@@ -93,6 +95,18 @@ function renderStatus({ gm, seats, aiThinking }: ViewModel): void {
   }
   const seat = seats[gm.currentIndex]!
   const who = el('span', { className: 'who', textContent: seat.name })
+  if (seat.kind !== 'human' && aiTurnDone) {
+    const game = gm.game
+    const locked = count(game.lockedDice)
+    const score = game.currentTurnScore()
+    const total = gm.currentPlayer.score + score
+    const text =
+      (locked.get('tanks') ?? 0) > (locked.get('deathray') ?? 0)
+        ? ` was beaten by the ${theme.faces.tanks.many.toLowerCase()}: 0 points.`
+        : ` banks ${score} point${score === 1 ? '' : 's'} (total ${total}).`
+    status.append(el('span', {}, who, text))
+    return
+  }
   if (seat.kind !== 'human') {
     status.append(el('span', { className: aiThinking ? 'thinking' : '' }, who, ` (${AI_LEVELS[seat.kind].label}) is playing`))
     return
@@ -207,7 +221,7 @@ function renderRolled({ gm, theme, humanMoves, justRolled, arrivingTanks }: View
   rolled.replaceChildren(...(groups.length ? groups : [el('p', { className: 'empty', textContent: `Nothing but ${theme.faces.tanks.many.toLowerCase()}!` })]))
 }
 
-function renderActions({ gm, humanMoves }: ViewModel): void {
+function renderActions({ gm, seats, humanMoves, aiTurnDone }: ViewModel): void {
   const roll = $<HTMLButtonElement>('btn-roll')
   const bank = $<HTMLButtonElement>('btn-bank')
   const n = gm.game.freeDice.length
@@ -220,6 +234,19 @@ function renderActions({ gm, humanMoves }: ViewModel): void {
   // Highlight rolling when possible; banking only when it is the only move left.
   roll.classList.toggle('primary', !roll.disabled)
   bank.classList.toggle('primary', !bank.disabled && humanMoves.every((m) => m[0] === 'pass'))
+  // After an AI's turn, Continue takes the place of Roll and Bank.
+  const next = $<HTMLButtonElement>('btn-continue')
+  next.hidden = !aiTurnDone
+  roll.hidden = bank.hidden = aiTurnDone
+  if (aiTurnDone) {
+    const nextSeat = seats[(gm.currentIndex + 1) % seats.length]!
+    const roundEnds = gm.currentIndex === seats.length - 1
+    next.textContent = roundEnds && gm.allPlayers.some((p, i) => p.score + (i === gm.currentIndex ? gm.game.currentTurnScore() : 0) >= gm.targetScore)
+      ? 'Continue'
+      : nextSeat.kind === 'human' && seats.filter((s) => s.kind === 'human').length === 1
+        ? 'Continue: your turn'
+        : `Continue: ${nextSeat.name}'s turn`
+  }
   $('actions').hidden = gm.isOver
 }
 
@@ -273,5 +300,5 @@ export function renderRules(theme: Theme): void {
       <li>${f.deathray.one} is on two faces of each die, so it comes up twice as often.</li>
     </ul>
     <h3>Shortcuts</h3>
-    <p><kbd>R</kbd> roll, <kbd>B</kbd> bank.</p>`
+    <p><kbd>R</kbd> roll, <kbd>B</kbd> bank, <kbd>C</kbd> or <kbd>Enter</kbd> continue after an AI's turn.</p>`
 }

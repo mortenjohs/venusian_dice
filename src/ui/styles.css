@@ -257,7 +257,7 @@ button.group:not(:disabled):hover { border-color: var(--accent); background: #22
 .group:disabled .caption { font-weight: 400; }
 div.group { border: 1px solid var(--line); opacity: 0.8; }
 
-#actions[hidden] { display: none; }
+#actions[hidden], #actions button[hidden] { display: none; }
 #actions { display: flex; gap: 0.75rem; }
 #actions button { flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 0.85rem 1rem; font-size: 1.1rem; }
 

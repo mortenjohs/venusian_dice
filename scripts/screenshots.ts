@@ -33,13 +33,19 @@ async function open(viewport: { width: number; height: number }, storage: Record
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `${outDir}/${name}.png`, fullPage: true })
 
-/** Waits until the person at the device can act (or the game is over). */
-async function waitForHuman(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => !document.querySelector('#btn-roll')!.hasAttribute('disabled') || !document.querySelector('#btn-bank')!.hasAttribute('disabled') || !!document.querySelector('#btn-again'),
-    undefined,
-    { timeout: 30_000 },
-  )
+/** Waits until the person at the device can act (or the game is over), continuing after AI turns. */
+async function waitForHuman(page: Page, shotAfterAi?: string): Promise<void> {
+  for (;;) {
+    const handle = await page.waitForFunction(() => {
+        // (No helper functions in here: the bundler would wrap them in a helper the page doesn't have.)
+        if (['btn-roll', 'btn-bank'].some((id) => !document.getElementById(id)!.hasAttribute('disabled')) || document.getElementById('btn-again')) return 'act'
+        return document.getElementById('btn-continue')!.hasAttribute('hidden') ? null : 'continue'
+      }, undefined, { timeout: 30_000 })
+    if ((await handle.jsonValue()) === 'act') return
+    if (shotAfterAi) await shot(page, shotAfterAi)
+    shotAfterAi = undefined
+    await page.click('#btn-continue')
+  }
 }
 
 // Animations off: screenshots don't depend on snow, twinkles or dice in flight.
@@ -58,10 +64,10 @@ const fast = { 'venusian-dice/options': { theme: 'standard', aiSpeed: 'fast', an
     await shot(page, '03-kept')
   }
   if (await page.isEnabled('#btn-bank')) await page.click('#btn-bank')
-  await waitForHuman(page)
+  await waitForHuman(page, '04-ai-turn-done')
   await page.click('#btn-roll')
   await page.waitForTimeout(400)
-  await shot(page, '04-after-ai-turn')
+  await shot(page, '04b-rolled-again')
   await page.click('#btn-new')
   await shot(page, '05-new-game-dialog')
   await page.keyboard.press('Escape')

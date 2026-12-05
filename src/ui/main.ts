@@ -64,6 +64,8 @@ const TANKS_PAUSE = 650
 /** Animate dice moving on the next draw (not after a pass or a new game, where all dice reset). */
 let animateNextDraw = false
 let aiThinking = false
+/** The AI on turn has chosen to end its turn; the pass waits for Continue so its result can be seen. */
+let aiTurnDone = false
 /** Seat index whose turn waits behind the "pass the device" screen, or null. */
 let handoffFor: number | null = null
 /** Bumped on every new game, so late AI answers for an old game are ignored. */
@@ -108,6 +110,7 @@ function startGame(newSetup: Setup): void {
   justRolled = false
   arrivingTanks = new Set()
   aiThinking = false
+  aiTurnDone = false
   handoffFor = null
   saveSetup(setup)
   afterChange()
@@ -207,6 +210,7 @@ function viewModel(): ViewModel {
     log,
     humanMoves: isHumanTurn() && handoffFor === null ? gm.game.validMoves() : [],
     aiThinking,
+    aiTurnDone,
     justRolled,
     arrivingTanks,
   }
@@ -225,11 +229,13 @@ function draw(): void {
   if (handoffFor !== null) {
     $('handoff-name').textContent = setup.seats[handoffFor]!.name
     $('btn-handoff').focus()
+  } else if (aiTurnDone) {
+    $('btn-continue').focus({ preventScroll: true })
   }
 }
 
 async function playAiIfNeeded(): Promise<void> {
-  if (aiThinking || gm.isOver) return
+  if (aiThinking || aiTurnDone || gm.isOver) return
   const seat = currentSeat()
   if (seat.kind === 'human') return
   const myEpoch = epoch
@@ -251,7 +257,19 @@ async function playAiIfNeeded(): Promise<void> {
   await sleep(Math.max(0, AI_DELAY[options.aiSpeed] - (performance.now() - started)))
   if (myEpoch !== epoch) return
   aiThinking = false
+  // With someone at the device, wait for them before the turn ends (and its dice are cleared).
+  if (move[0] === 'pass' && setup.seats.some((s) => s.kind === 'human')) {
+    aiTurnDone = true
+    draw()
+    return
+  }
   apply(move)
+}
+
+function continueAfterAi(): void {
+  if (!aiTurnDone) return
+  aiTurnDone = false
+  apply(PASS)
 }
 
 function humanMove(move: Move): void {
@@ -364,6 +382,7 @@ $('btn-rules').addEventListener('click', () => {
 $('btn-new').addEventListener('click', openNewGame)
 $('btn-roll').addEventListener('click', () => humanMove(ROLL))
 $('btn-bank').addEventListener('click', () => humanMove(PASS))
+$('btn-continue').addEventListener('click', continueAfterAi)
 $('btn-handoff').addEventListener('click', () => {
   handoffFor = null
   draw()
@@ -382,6 +401,7 @@ document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase()
   if (key === 'r') humanMove(ROLL)
   else if (key === 'b') humanMove(PASS)
+  else if (key === 'c' || (key === 'enter' && aiTurnDone && !(event.target as HTMLElement).closest('button'))) continueAfterAi()
 })
 
 applyMotion()
