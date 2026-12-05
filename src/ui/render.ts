@@ -125,11 +125,12 @@ function renderKept({ gm, theme, arrivingTanks }: ViewModel): void {
   turnScore.className = score === 0 && shown.length > 0 ? 'zero' : ''
   turnScore.replaceChildren('Turn score: ', el('strong', { textContent: String(score) }))
 
+  // Death rays are on the left and tanks on the right, so the comparison reads in that order.
   const verdict =
     tanks === 0 && rays === 0
       ? el('span', { className: 'versus', textContent: 'vs' })
       : tanks > rays
-        ? el('span', { className: 'versus danger', textContent: `${tanks} > ${rays}` })
+        ? el('span', { className: 'versus danger', textContent: `${rays} < ${tanks}` })
         : el('span', { className: 'versus safe', textContent: `${rays} ≥ ${tanks}` })
   $('battle').replaceChildren(
     el('div', { className: 'side' }, el('div', { className: 'label' }, el('strong', { textContent: String(rays) }), ` ${theme.faces.deathray.many}`), diceRow(theme, ofFace(shown, 'deathray'))),
