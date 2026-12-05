@@ -137,6 +137,8 @@ function apply(move: Move): void {
   const tanksBefore = count(game.lockedDice).get('tanks') ?? 0
   const freeBefore = count(game.freeDice)
   const lockedBefore = new Set(game.lockedDice.map((d) => d.id))
+  const forcedEnd = move[0] === 'pass' && nothingLeftToKeep()
+  const allDiceUsed = game.freeDice.length === 0
 
   gm.performMove(gm.currentPlayer.id, move)
   justRolled = move[0] === 'roll'
@@ -164,6 +166,7 @@ function apply(move: Move): void {
     addLog(seat, 'keep', `kept ${countOf(theme, move[1], freeBefore.get(move[1]) ?? 0)}.`)
   } else if (move[0] === 'pass') {
     const result = gm.lastTurn!
+    if (forcedEnd) addLog(seat, 'keep', allDiceUsed ? 'used every die: turn over.' : 'had nothing to keep: turn over.')
     if (result.bust) addLog(seat, 'bust', `was beaten by the ${theme.faces.tanks.many.toLowerCase()}: 0 points.`)
     else addLog(seat, 'bank', `banked ${result.score} point${result.score === 1 ? '' : 's'} (total ${gm.allPlayers[seat]!.score}).`)
     if (gm.isOver) {
@@ -187,6 +190,13 @@ function afterChange(): void {
   saveSession({ setup, game: gm.toJSON(), log })
   draw()
   void playAiIfNeeded()
+}
+
+/** Nothing can be kept (after a roll, or every die is kept): the turn is over and only passing is left. */
+function nothingLeftToKeep(): boolean {
+  if (gm.isOver) return false
+  const moves = gm.game.validMoves()
+  return moves.length === 1 && moves[0]![0] === 'pass'
 }
 
 function viewModel(): ViewModel {

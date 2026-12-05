@@ -75,7 +75,7 @@ export function render(vm: ViewModel): void {
   $('table').classList.toggle('ai-turn', !gm.isOver && vm.seats[gm.currentIndex]?.kind !== 'human')
 }
 
-function renderStatus({ gm, seats, humanMoves, aiThinking }: ViewModel): void {
+function renderStatus({ gm, seats, aiThinking }: ViewModel): void {
   const status = $('status')
   status.className = ''
   status.replaceChildren()
@@ -99,11 +99,16 @@ function renderStatus({ gm, seats, humanMoves, aiThinking }: ViewModel): void {
   }
   const game = gm.game
   let text: string
+  const moves = game.validMoves()
+  if (moves.length === 1 && moves[0]![0] === 'pass') {
+    // Nothing can be kept: the turn is over, and only scoring it is left.
+    const why = game.freeDice.length === 0 ? ' used every die' : ' has nothing to keep'
+    status.append(el('span', {}, who, `${why}: the turn is over. End it to score.`))
+    return
+  }
   if (game.state === 'can_roll' && game.lockedDice.length === 0) text = ', your turn: roll the dice!'
-  else if (game.state === 'can_roll' && game.freeDice.length === 0) text = ', all dice are used: bank your points.'
   else if (game.state === 'can_roll') text = ', roll again or bank your points.'
-  else if (humanMoves.some((m) => m[0] === 'keep')) text = ', choose a face to keep.'
-  else text = ', nothing left you can keep: end your turn.'
+  else text = ', choose a face to keep.'
   status.append(el('span', {}, who, text))
 }
 
@@ -174,7 +179,7 @@ function renderRolled({ gm, theme, humanMoves, justRolled, arrivingTanks }: View
     rolled.replaceChildren(n === 0 ? el('p', { className: 'empty', textContent: 'Every die is kept.' }) : diceRow(theme, game.freeDice, '', 'undecided'))
     return
   }
-  title.textContent = 'Rolled: pick one face to keep'
+  title.textContent = game.validMoves().some((m) => m[0] === 'keep') ? 'Rolled: pick one face to keep' : 'Rolled: nothing you can keep'
   const free = count(game.freeDice)
   const locked = count(game.lockedDice)
   const landing = justRolled ? 'new' : ''
@@ -258,6 +263,7 @@ export function renderRules(theme: Theme): void {
       <li><strong>Keep</strong> all dice of one face: ${img('deathray')} ${f.deathray.many.toLowerCase()}, or one kind of Earthling: ${img('cow')} ${f.cow.many.toLowerCase()}, ${img('human')} ${f.human.many.toLowerCase()} or ${img('chicken')} ${f.chicken.many.toLowerCase()}.</li>
       <li>Each kind of Earthling can be kept only <em>once</em> per turn; ${f.deathray.many.toLowerCase()} can be kept again and again.</li>
       <li>Then roll the rest again, or <strong>bank</strong> your points and end the turn.</li>
+      <li>If you can't keep anything after a roll, or every die is kept, your turn ends at once and is scored.</li>
     </ul>
     <h3>Scoring</h3>
     <ul>
