@@ -8,7 +8,7 @@ import { count, type Move, PASS, ROLL, keepMove } from '../game/game'
 import { GameManager } from '../game/gameManager'
 import { Player } from '../game/player'
 import { isFace } from '../game/dice'
-import { captureDice, flyMovedDice, hideDiceInFlight, setDiceMotion } from './animate'
+import { captureDice, flightTime, flyMovedDice, hideDiceInFlight, preloadFaces, ROLL_TIME, setDiceMotion, tumbleNewDice } from './animate'
 import { $, render, renderRules, renderStatusOnly, type ViewModel } from './render'
 import {
   AI_DELAY,
@@ -46,8 +46,10 @@ const deviceReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)'
 const sky = new Sky($<HTMLCanvasElement>('sky'))
 
 /** Animations run only if the option is on and the device doesn't ask for reduced motion. */
+const motionOn = () => options.animations && !deviceReducedMotion.matches
+
 function applyMotion(): void {
-  const motion = options.animations && !deviceReducedMotion.matches
+  const motion = motionOn()
   setDiceMotion(motion)
   document.body.classList.toggle('no-motion', !motion)
   sky.set({ snow: resolveTheme(options.theme) === 'christmas', motion })
@@ -61,6 +63,11 @@ let justRolled = false
 let arrivingTanks: ReadonlySet<number> = new Set()
 let arrivingTimer: ReturnType<typeof setTimeout> | undefined
 const TANKS_PAUSE = 650
+/** With motion: how long tanks rest in their group, once the rolled dice have flown into their groups. */
+const TANKS_REST = 350
+/** Rolled dice are tumbling, ungrouped, until this time (performance.now()); see ROLL_TIME. */
+let rollingUntil = 0
+let rollingTimer: ReturnType<typeof setTimeout> | undefined
 /** Animate dice moving on the next draw (not after a pass or a new game, where all dice reset). */
 let animateNextDraw = false
 let aiThinking = false
@@ -108,6 +115,9 @@ function startGame(newSetup: Setup): void {
   gm = new GameManager(players, { targetScore: setup.targetScore })
   log = []
   justRolled = false
+  clearTimeout(rollingTimer)
+  clearTimeout(arrivingTimer)
+  rollingUntil = 0
   arrivingTanks = new Set()
   aiThinking = false
   aiTurnDone = false
@@ -147,15 +157,27 @@ function apply(move: Move): void {
   justRolled = move[0] === 'roll'
   animateNextDraw = move[0] !== 'pass'
   clearTimeout(arrivingTimer)
+  clearTimeout(rollingTimer)
   arrivingTanks = new Set()
+  rollingUntil = 0
   if (move[0] === 'roll') {
     arrivingTanks = new Set(game.lockedDice.filter((d) => !lockedBefore.has(d.id)).map((d) => d.id))
+    // With motion, the dice first tumble in one row, then fly into their groups.
+    const rollTime = motionOn() ? ROLL_TIME : 0
+    if (rollTime > 0) {
+      rollingUntil = performance.now() + rollTime
+      rollingTimer = setTimeout(() => {
+        rollingUntil = 0
+        animateNextDraw = true
+        draw()
+      }, rollTime)
+    }
     if (arrivingTanks.size > 0) {
       arrivingTimer = setTimeout(() => {
         arrivingTanks = new Set()
         animateNextDraw = true
         draw()
-      }, TANKS_PAUSE)
+      }, rollTime > 0 ? rollTime + flightTime(game.freeDice.length + arrivingTanks.size) + TANKS_REST : TANKS_PAUSE)
     }
   }
 
@@ -202,16 +224,19 @@ function nothingLeftToKeep(): boolean {
   return moves.length === 1 && moves[0]![0] === 'pass'
 }
 
+const isRolling = () => rollingUntil > 0
+
 function viewModel(): ViewModel {
   return {
     gm,
     seats: setup.seats,
     theme: currentTheme(),
     log,
-    humanMoves: isHumanTurn() && handoffFor === null ? gm.game.validMoves() : [],
+    humanMoves: isHumanTurn() && handoffFor === null && !isRolling() ? gm.game.validMoves() : [],
     aiThinking,
     aiTurnDone,
     justRolled,
+    rolling: isRolling(),
     arrivingTanks,
   }
 }
@@ -222,6 +247,9 @@ function draw(): void {
   render(vm)
   if (before) flyMovedDice(before)
   hideDiceInFlight()
+  const faces = Object.entries(vm.theme.image).filter(([face]) => face !== 'undecided').map(([, src]) => src)
+  preloadFaces(faces)
+  if (justRolled) tumbleNewDice(faces)
   animateNextDraw = false
   justRolled = false
   const handoff = $('handoff')
@@ -254,7 +282,8 @@ async function playAiIfNeeded(): Promise<void> {
     free: gm.game.freeDice.map((d) => d.result()),
     state: gm.game.state,
   })
-  await sleep(Math.max(0, AI_DELAY[options.aiSpeed] - (performance.now() - started)))
+  // Think for at least the AI delay, and don't move while the dice are still rolling.
+  await sleep(Math.max(0, AI_DELAY[options.aiSpeed] - (performance.now() - started), rollingUntil - performance.now()))
   if (myEpoch !== epoch) return
   aiThinking = false
   // With someone at the device, wait for them before the turn ends (and its dice are cleared).

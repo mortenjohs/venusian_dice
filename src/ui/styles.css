@@ -175,10 +175,12 @@ footer a { color: var(--muted); }
   /* The original PNG dice have light corners and edges. */
   clip-path: inset(1px round 9px);
 }
-.die.new { animation: land 0.35s ease-out; }
-@keyframes land {
-  from { transform: rotate(-25deg) scale(0.6); opacity: 0; }
-  to { transform: none; opacity: 1; }
+.die.new { animation: tumble 0.34s ease-out; }
+@keyframes tumble {
+  0% { transform: translateY(-10px) rotate(-160deg) scale(0.7); opacity: 0.4; }
+  45% { transform: translateY(2px) rotate(25deg) scale(1.05); opacity: 1; }
+  75% { transform: translateY(0) rotate(-8deg); }
+  100% { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .die.new { animation: none; }

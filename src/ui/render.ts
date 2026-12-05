@@ -19,6 +19,8 @@ export interface ViewModel {
   aiTurnDone: boolean
   /** Animate the free dice (they were just rolled). */
   justRolled: boolean
+  /** The dice are still tumbling: show them as they fell, in one row, before they move into their groups. */
+  rolling: boolean
   /** Tanks just rolled: shown in the rolled area for a moment before they move to the kept area. */
   arrivingTanks: ReadonlySet<number>
 }
@@ -178,10 +180,19 @@ function renderKept({ gm, theme, arrivingTanks }: ViewModel): void {
   }
 }
 
-function renderRolled({ gm, theme, humanMoves, justRolled, arrivingTanks }: ViewModel): void {
+function renderRolled({ gm, theme, humanMoves, justRolled, rolling, arrivingTanks }: ViewModel): void {
   const game = gm.game
   const rolled = $('rolled')
   const title = $('rolled-title')
+  if (rolling && !gm.isOver) {
+    // Every die just rolled (tanks too), in no particular grouping; they fly into their groups afterwards.
+    const dice = [...game.freeDice, ...game.lockedDice.filter((d) => arrivingTanks.has(d.id))].sort((a, b) => a.id - b.id)
+    title.textContent = 'Rolling…'
+    const row = diceRow(theme, dice, justRolled ? 'new' : '')
+    row.dataset.zone = 'rolling'
+    rolled.replaceChildren(row)
+    return
+  }
   if (gm.isOver) {
     title.textContent = 'Rolled'
     rolled.replaceChildren(el('p', { className: 'empty', textContent: 'Game over.' }))
