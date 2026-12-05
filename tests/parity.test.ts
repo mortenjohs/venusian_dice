@@ -43,10 +43,10 @@ describe('parity with the Ruby GameManager', () => {
   trace.games.forEach((recorded, g) => {
     it(`replays game ${g} (${recorded.steps.length} moves)`, () => {
       const { queue, rng } = scriptedRng()
+      // The Ruby game never ended, so neither does this one.
       const gm = new GameManager(
         recorded.players.map((id) => new Player(id)),
-        13,
-        rng,
+        { numDice: 13, rng, targetScore: Infinity },
       )
       recorded.steps.forEach((step, i) => {
         queue.push(...step.rolls)

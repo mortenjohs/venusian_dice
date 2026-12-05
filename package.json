@@ -10,10 +10,13 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "fixtures": "cd legacy && ruby export_fixtures.rb > ../tests/fixtures/ruby-trace.json",
-    "bench": "tsx scripts/benchmark.ts"
+    "bench": "tsx scripts/benchmark.ts",
+    "turn-distribution": "tsx scripts/turn-distribution.ts",
+    "screenshots": "tsx scripts/screenshots.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "playwright": "^1.65.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

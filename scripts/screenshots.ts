@@ -1,0 +1,104 @@
+// Plays through the page in headless Chromium and saves screenshots, for
+// checking the UI without a browser at hand. Fails on page errors.
+//
+// Usage: npm run dev   (in another terminal)
+//        npm run screenshots -- [url=http://localhost:5173/] [outDir=screenshots]
+// Needs once: npx playwright install chromium
+
+import { mkdirSync } from 'node:fs'
+import { chromium, type Page } from 'playwright'
+
+const url = process.argv[2] ?? 'http://localhost:5173/'
+const outDir = process.argv[3] ?? 'screenshots'
+mkdirSync(outDir, { recursive: true })
+
+const errors: string[] = []
+const browser = await chromium.launch()
+
+async function open(viewport: { width: number; height: number }, storage: Record<string, unknown> = {}): Promise<Page> {
+  const context = await browser.newContext({ viewport })
+  await context.addInitScript((items) => {
+    if (sessionStorage.getItem('seeded')) return
+    localStorage.clear()
+    for (const [k, v] of Object.entries(items)) localStorage.setItem(k, JSON.stringify(v))
+    sessionStorage.setItem('seeded', '1')
+  }, storage)
+  const page = await context.newPage()
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  await page.goto(url)
+  await page.waitForSelector('#btn-roll')
+  return page
+}
+
+const shot = (page: Page, name: string) => page.screenshot({ path: `${outDir}/${name}.png`, fullPage: true })
+
+/** Waits until the person at the device can act (or the game is over). */
+async function waitForHuman(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => !document.querySelector('#btn-roll')!.hasAttribute('disabled') || !document.querySelector('#btn-bank')!.hasAttribute('disabled') || !!document.querySelector('#btn-again'),
+    undefined,
+    { timeout: 30_000 },
+  )
+}
+
+const fast = { 'martian-dice/options': { theme: 'standard', aiSpeed: 'fast' } }
+
+// Desktop: a human turn, then the AI's turn.
+{
+  const page = await open({ width: 1280, height: 900 }, fast)
+  await shot(page, '01-start')
+  await page.click('#btn-roll')
+  await page.waitForTimeout(400)
+  await shot(page, '02-rolled')
+  const keep = page.locator('button.group').first()
+  if (await keep.count()) {
+    await keep.click()
+    await shot(page, '03-kept')
+  }
+  if (await page.isEnabled('#btn-bank')) await page.click('#btn-bank')
+  await waitForHuman(page)
+  await page.click('#btn-roll')
+  await page.waitForTimeout(400)
+  await shot(page, '04-after-ai-turn')
+  await page.click('#btn-new')
+  await shot(page, '05-new-game-dialog')
+  await page.keyboard.press('Escape')
+  await page.click('#btn-rules')
+  await shot(page, '06-rules')
+}
+
+// A finished game, Christmas theme: three AIs to a low target.
+{
+  const page = await open(
+    { width: 1280, height: 900 },
+    {
+      'martian-dice/options': { theme: 'christmas', aiSpeed: 'fast' },
+      'martian-dice/setup': { seats: [{ name: 'Zorg', kind: 'expert' }, { name: 'Blip', kind: 'easy' }, { name: 'Vexa', kind: 'medium' }], targetScore: 8 },
+    },
+  )
+  await page.waitForSelector('#btn-again', { timeout: 60_000 })
+  await shot(page, '07-christmas-game-over')
+}
+
+// Mobile, hot-seat with two humans: the hand-off screen.
+{
+  const page = await open(
+    { width: 390, height: 844 },
+    { ...fast, 'martian-dice/setup': { seats: [{ name: 'Ada', kind: 'human' }, { name: 'Bo', kind: 'human' }], targetScore: 25 } },
+  )
+  await page.click('#btn-roll')
+  await page.waitForTimeout(400)
+  await shot(page, '08-mobile-rolled')
+  await page.locator('button.group').first().click()
+  await page.click('#btn-bank')
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: `${outDir}/09-mobile-handoff.png` })
+}
+
+await browser.close()
+if (errors.length) {
+  console.error('Page errors:\n' + errors.join('\n'))
+  process.exit(1)
+}
+console.log(`Screenshots in ${outDir}/`)

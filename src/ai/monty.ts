@@ -1,11 +1,12 @@
-// Port of legacy/monty_player.rb: Monte Carlo move choice.
+// Monte Carlo move choice. Started as a port of legacy/monty_player.rb.
 //
-// For each valid move, plays `depth` random games from a copy of the position
-// and scores the move by the mean final turn score. Passing scores the current
-// turn score. Never passes on a zero score while free dice remain.
+// For each valid move, plays `depth` random continuations of the turn from a
+// copy of the position and scores the move by the mean value of where they
+// end. Passing is valued at the current turn score. Never passes on a zero
+// score while free dice remain.
 //
-// Kept as in Ruby: a playout that randomly passes starts a fresh turn and
-// keeps playing, so its result is the score of that later turn.
+// Unlike the Ruby version, a continuation ends when it randomly passes. (Ruby
+// went on to play a fresh turn and counted that turn's score instead.)
 
 import { type Rng, sample } from '../game/dice'
 import type { Game, Move } from '../game/game'
@@ -26,7 +27,7 @@ export class MontyPlayer implements Ai {
     return this.scoreMoves(game)[0]!.move
   }
 
-  /** Valid moves with their expected scores, best first. */
+  /** Valid moves with their expected points, best first. */
   scoreMoves(game: Game): ScoredMove[] {
     let moves: ScoredMove[] = []
     for (const move of game.validMoves()) {
@@ -38,10 +39,12 @@ export class MontyPlayer implements Ai {
       for (let i = 0; i < this.depth; i++) {
         const playout = game.copyGameState(this.rng)
         playout.performMove(move)
-        let vm = playout.validMoves()
-        while (!(vm.length === 1 && vm[0]![0] === 'pass')) {
-          playout.performMove(sample(vm, this.rng))
-          vm = playout.validMoves()
+        for (;;) {
+          const vm = playout.validMoves()
+          if (vm.length === 1 && vm[0]![0] === 'pass') break
+          const next = sample(vm, this.rng)
+          if (next[0] === 'pass') break
+          playout.performMove(next)
         }
         total += playout.currentTurnScore()
       }

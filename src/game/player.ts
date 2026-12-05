@@ -13,6 +13,7 @@ export class Player {
   constructor(
     readonly id: string,
     readonly ai: Ai | null = null,
+    readonly name: string = id,
   ) {}
 
   addPoints(points: number): void {

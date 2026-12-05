@@ -42,7 +42,7 @@ export class Game {
     numberOfDice = 13,
     private readonly rng: Rng = Math.random,
   ) {
-    for (let i = 0; i < numberOfDice; i++) this.dice.push(new Dice())
+    for (let i = 0; i < numberOfDice; i++) this.dice.push(new Dice(i))
     this.readyNextPlayer()
   }
 

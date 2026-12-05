@@ -1,33 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { MontyPlayer } from '../src/ai/monty'
-import { RandomPlayer } from '../src/ai/random'
-import { type DieFace, type Face, type Rng, SIDES } from '../src/game/dice'
-import { Game, type GameState, PASS, ROLL, keepMove } from '../src/game/game'
-
-/** Deterministic PRNG (mulberry32) for reproducible AI tests. */
-function seeded(seed: number): Rng {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-function rolling(faces: Face[]): Rng {
-  return () => (SIDES.indexOf(faces.shift()!) + 0.5) / SIDES.length
-}
-
-function position(locked: DieFace[], free: DieFace[], state: GameState, rng?: Rng): Game {
-  const game = new Game(13, rng)
-  game.setDice(locked, free)
-  game.state = state
-  return game
-}
-
-const U: DieFace = 'undecided'
+import type { DieFace, Face } from '../src/game/dice'
+import { Game, PASS, ROLL, keepMove } from '../src/game/game'
+import { position, rolling, U } from './helpers'
 
 describe('Game rules', () => {
   it('starts able to roll only', () => {
@@ -97,60 +71,5 @@ describe('Game rules', () => {
     copy.performMove(keepMove('human'))
     expect(game.lockedDice).toHaveLength(2)
     expect(copy.lockedDice).toHaveLength(3)
-  })
-})
-
-describe('MontyPlayer', () => {
-  // Expected scores from the Ruby MontyPlayer at depth 20000 (legacy/monty_player.rb).
-  const cases: { locked: DieFace[]; free: DieFace[]; state: GameState; ruby: [string, number][] }[] = [
-    {
-      locked: [],
-      free: ['cow', 'cow', 'human', 'chicken', 'deathray', 'deathray', 'tanks', 'tanks', 'cow', 'human', 'chicken', 'deathray', 'tanks'],
-      state: 'keep',
-      ruby: [['keep chicken', 1.141], ['keep human', 1.13], ['keep deathray', 1.125], ['keep cow', 1.108]],
-    },
-    {
-      locked: ['tanks', 'tanks', 'tanks', 'deathray'],
-      free: ['cow', 'cow', 'human', 'chicken', 'deathray', 'chicken', 'human', 'cow', 'deathray'],
-      state: 'keep',
-      ruby: [['keep human', 1.097], ['keep deathray', 1.092], ['keep cow', 1.091], ['keep chicken', 1.088]],
-    },
-    {
-      locked: ['tanks', 'tanks', 'cow', 'cow', 'deathray', 'deathray'],
-      free: Array(7).fill(U),
-      state: 'can_roll',
-      ruby: [['pass', 2.0], ['roll', 1.188]],
-    },
-    {
-      // Score is 0 with dice left, so passing is not considered.
-      locked: ['tanks', 'tanks', 'tanks', 'tanks', 'cow', 'human', 'deathray', 'deathray', 'deathray'],
-      free: Array(4).fill(U),
-      state: 'can_roll',
-      ruby: [['roll', 1.064]],
-    },
-  ]
-
-  cases.forEach(({ locked, free, state, ruby }, i) => {
-    it(`matches the Ruby move scores in position ${i}`, () => {
-      const game = position(locked, free, state, seeded(i + 1))
-      const scored = new MontyPlayer(20000, seeded(100 + i)).scoreMoves(game)
-      const byMove = new Map(scored.map((s) => [s.move.filter(Boolean).join(' '), s.score]))
-      expect([...byMove.keys()].sort()).toEqual(ruby.map(([m]) => m).sort())
-      // Both sides are Monte Carlo estimates, so allow for sampling noise.
-      for (const [move, expected] of ruby) expect(Math.abs(byMove.get(move)! - expected)).toBeLessThan(0.1)
-    }, 60_000)
-  })
-
-  it('passes when ahead with a clear pass', () => {
-    const game = position(['tanks', 'tanks', 'cow', 'cow', 'deathray', 'deathray'], Array(7).fill(U), 'can_roll')
-    expect(new MontyPlayer(512, seeded(7)).nextMove(game)).toEqual(PASS)
-  })
-})
-
-describe('RandomPlayer', () => {
-  it('never passes on a zero score while dice remain', () => {
-    const game = position(['tanks', 'tanks', 'deathray'], Array(10).fill(U), 'can_roll')
-    const player = new RandomPlayer(seeded(3))
-    for (let i = 0; i < 50; i++) expect(player.nextMove(game)).toEqual(ROLL)
   })
 })

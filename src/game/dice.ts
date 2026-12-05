@@ -30,6 +30,9 @@ export function sample<T>(items: readonly T[], rng: Rng): T {
 export class Dice {
   private side: DieFace = 'undecided'
 
+  /** Position in its game's set of dice; stable for the whole game (the UI animates by it). */
+  constructor(readonly id = 0) {}
+
   roll(rng: Rng): Face {
     const face = sample(SIDES, rng)
     this.side = face

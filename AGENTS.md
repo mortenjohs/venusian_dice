@@ -4,39 +4,45 @@ Guidance for AI coding agents (Claude Code, Gemini CLI, Codex, Cursor, Copilot, 
 
 ## Overview
 
-A dice game where a human plays a Monte Carlo AI in the browser. It is a TypeScript port of a 2013 Ruby/Sinatra app, which is kept in `legacy/`. The port runs entirely client-side (no server) and is deployed to GitHub Pages as a static site.
-
-The port is deliberately **exact**: same rules, same move ordering, same UI text and behaviour (including the Christmas labels, the manual **Next** button for AI moves, and no end-of-game). Behaviour changes are planned as separate follow-ups; don't mix them into port fixes.
+Martian Dice in the browser: 2–6 players on one device (hot-seat), each a human or an AI at one of four levels. It runs entirely client-side and is deployed to GitHub Pages at <https://www.ervik.fr/MartianDice/>. It began as a TypeScript port of a 2013 Ruby/Sinatra app, which is kept in `legacy/`.
 
 ## Commands
 
 ```sh
 npm install
-npm run dev          # Vite dev server
-npm test             # Vitest; includes the Ruby parity replay (~15 s)
-npx vitest run tests/game.test.ts -t "scores 0"   # one file / one test
+npm run dev                  # Vite dev server
+npm test                     # Vitest (fast; includes the Ruby parity replay)
+npx vitest run tests/ai.test.ts -t "last chance"   # one file / one test
 npm run typecheck
-npm run build        # type-check + build to dist/
-npm run bench -- 6 20   # MontyPlayer vs RandomPlayer, depths 2..2^6, 20 games each
-npm run fixtures     # regenerate tests/fixtures/ruby-trace.json from the Ruby code (needs Ruby)
+npm run build                # type-check + build to dist/
+npm run bench -- hard expert 500     # AI levels against each other, full games
+npm run screenshots -- http://localhost:5173/ screenshots   # drive the UI in headless Chromium (needs `npm run dev`, and once: npx playwright install chromium)
+npm run turn-distribution    # regenerate src/ai/turnDistribution.ts
+npm run fixtures             # regenerate tests/fixtures/ruby-trace.json from the Ruby code (needs Ruby)
 ```
 
-Pushing to `master` runs `.github/workflows/deploy.yml`: test, build, deploy `dist/` to GitHub Pages. `vite.config.ts` uses `base: './'` so the build works under the Pages sub-path.
+Pushing to `master` runs `.github/workflows/deploy.yml`: test, build, deploy `dist/` to GitHub Pages. `vite.config.ts` uses `base: './'` because the site is served from a sub-path.
 
 ## Architecture
 
-- **`src/game/`**: pure rules, no DOM. Randomness is always an injected `Rng` (`() => number` in [0, 1)), so tests can script rolls.
-  - `Game` is one player's turn, a state machine (`can_roll` → `keep` → `can_roll` …). Tanks lock automatically after each roll. Each livestock type (`cow`, `human`, `chicken`) can be kept once per turn; `deathray` (two of six faces) repeatedly. Score is 0 if tanks outnumber deathrays, else 1 per livestock die +3 if all three types are kept. `pass` resets the same `Game` for the next player.
-  - Moves are tuples: `['roll', null]`, `['pass', null]`, `['keep', face]`, and `['next', null]` (GameManager only). `Game.validMoves()` is the source of truth, and its **order matters** (it matches Ruby: pass first, then keeps in order of first appearance among free dice). `performMove` ignores invalid moves.
-  - `GameManager` rotates players, banks the turn score on `pass`, and builds `GameView`: the same JSON shape the Ruby web service returned, which the UI renders. A player not on turn only gets `['next', null]`.
-- **`src/ai/`**: `MontyPlayer` scores each valid move by the mean of `depth` random playouts and never passes on 0 while free dice remain. `RandomPlayer` is the baseline. `worker.ts` runs `MontyPlayer` in a Web Worker for the page.
-- **`src/ui/main.ts`** + **`index.html`**: replaces both `legacy/public/game.html` and the Sinatra routes. It holds the `GameManager` in memory, so a reload loses the game (the Ruby version kept it in the session). Static assets are in `public/` (`public/gfx/` die images).
+- **`src/game/`**: pure rules, no DOM. Randomness is always an injected `Rng` (`() => number` in [0, 1)), so tests can script dice.
+  - `Game` is one player's turn, a state machine (`can_roll` → `keep` → `can_roll` …). Tanks lock automatically after each roll. Each livestock type (`cow`, `human`, `chicken`) can be kept once per turn; `deathray` (two of six faces) repeatedly. Score is 0 if tanks outnumber death rays, else 1 per livestock die +3 if all three types are kept. `pass` resets the same `Game` for the next player.
+  - Moves are tuples: `['roll', null]`, `['pass', null]`, `['keep', face]`, and `['next', null]` (legacy, GameManager only). `Game.validMoves()` is the source of truth and its order matches Ruby.
+  - `GameManager` rotates players, banks the turn score on `pass` (recorded in `lastTurn`), and ends the game at the end of the round in which someone reached `targetScore` (default 25; highest wins, ties share). `toJSON`/`fromJSON` save and restore a game. `state()` still returns the Ruby web service's JSON shape, for the parity test.
+- **`src/ai/`**: levels are defined in `levels.ts` (`createAi`).
+  - Easy and Medium: `MontyPlayer`, Monte Carlo with random continuations of the turn (8 / 128 per move).
+  - Hard: `TurnSolver`, exact expectimax over a turn's states (locked-dice counts), maximising expected points. ~50 ms per solve; one shared instance.
+  - Expert: the same solver, but each final turn score s is valued by the estimated probability of winning after banking s (`endgame.ts`: plays out the rest of the game with turn scores drawn from `turnDistribution.ts`). Needs the game context (scores, seat, target), so it is built per turn.
+  - `worker.ts` runs the AI in a Web Worker and reuses it for the moves of one turn.
+- **`src/ui/`**: `main.ts` is the controller (applies moves, writes the log, paces AI moves, hot-seat hand-off screen, dialogs, keyboard shortcuts R/B, saves to localStorage). `render.ts` draws the state; `animate.ts` makes dice fly between the kept area and the dice pool (each die image carries `data-die`, its stable `Dice.id`; only dice that change area fly); `theme.ts` holds the standard and Christmas labels and images; `settings.ts` holds setup, options and the saved session.
+- **Assets**: `public/gfx/*.png` are the original (Christmas) dice; `public/gfx/standard/*.svg` the standard theme, drawn to match.
 
 ## Tests
 
-- `tests/parity.test.ts` replays games recorded from the Ruby `GameManager` (`legacy/export_fixtures.rb`), feeding the recorded dice rolls into the TS port and comparing every `GameView`. Any change to rules or move ordering shows up here. If a behaviour change is intended, the fixture no longer applies to that behaviour: update or narrow the test deliberately, don't regenerate from Ruby to make it pass.
-- `tests/game.test.ts` covers the rules directly and checks `MontyPlayer` move scores against values from the Ruby AI, within Monte Carlo tolerance.
+- `tests/parity.test.ts` replays games recorded from the Ruby `GameManager` (`legacy/export_fixtures.rb`) with the recorded dice and compares every `state()`. It runs with `targetScore: Infinity` because the Ruby game never ended. It guards the core rules and move ordering; if a rule change is intended, update or narrow the test deliberately rather than regenerating from Ruby.
+- `tests/game.test.ts` (rules), `tests/gameManager.test.ts` (end of game, saving), `tests/ai.test.ts` (solver exactness, end-game decisions, Monte Carlo sanity).
+- For UI changes, run `npm run screenshots` and look at the images; it fails on page errors.
 
 ## Legacy (`legacy/`)
 
-The original Ruby code, kept for reference and for regenerating fixtures. Run Ruby files from inside `legacy/` (they `require "./file.rb"`): `cd legacy && ruby webservice.rb` serves on port 7654. Its packaging (Platypus for macOS, Ocra for Windows) and old builds (`legacy/dist/`, git-ignored) are obsolete now that the game is a web page. Known Ruby bugs: `random_player.rb` is broken, and `gametester1.rb` requires `./Game.rb` (wrong case) and calls `Player.new` without an id.
+The original Ruby code, kept for reference and for regenerating fixtures. Run Ruby files from inside `legacy/` (they `require "./file.rb"`): `cd legacy && ruby webservice.rb` serves on port 7654. Its packaging (Platypus, Ocra) and old builds (`legacy/dist/`, git-ignored) are obsolete. Known Ruby bugs: `random_player.rb` is broken; `gametester1.rb` requires `./Game.rb` (wrong case) and calls `Player.new` without an id; `MontyPlayer` keeps simulating a fresh turn after a random pass (fixed in the TS version).
