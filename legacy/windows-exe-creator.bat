@@ -1,3 +1,4 @@
 # windows file generator
 ocra --gemfile Gemfile --gem-scripts=*.rb webservice.rb public/**/*.*
-mv webservice.exe MartianDice.exe
+mkdir dist 2>nul
+move /Y webservice.exe dist\MartianDice.exe

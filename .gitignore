@@ -1,4 +1,6 @@
 gems/
+node_modules/
+dist/
 *.zip
 *exe
 *.app/
