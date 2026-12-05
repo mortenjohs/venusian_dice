@@ -13,6 +13,8 @@ import { $, render, renderRules, renderStatusOnly, type ViewModel } from './rend
 import {
   AI_DELAY,
   AI_NAMES,
+  humanName,
+  isDefaultName,
   AI_SPEED_LABELS,
   type AiSpeed,
   type LogEntry,
@@ -351,6 +353,11 @@ function seatRow(seat: Seat): HTMLLIElement {
   kind.title = seat.kind === 'human' ? '' : AI_LEVELS[seat.kind].description
   kind.addEventListener('change', () => {
     kind.title = kind.value === 'human' ? '' : AI_LEVELS[kind.value as keyof typeof AI_LEVELS].description
+    // A made-up name follows the switch between human and AI; a typed one stays.
+    const wasHuman = /^Player \d+$/.test(name.value) || name.value === 'You'
+    if (isDefaultName(name.value) && wasHuman !== (kind.value === 'human')) {
+      name.value = kind.value === 'human' ? humanName([...$('seat-list').children].indexOf(li)) : unusedAiName()
+    }
   })
   const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon-button', textContent: '✕', ariaLabel: 'Remove player' })
   remove.addEventListener('click', () => {
@@ -359,6 +366,11 @@ function seatRow(seat: Seat): HTMLLIElement {
   })
   li.append(name, kind, remove)
   return li
+}
+
+function unusedAiName(): string {
+  const used = new Set([...$('seat-list').querySelectorAll('input')].map((i) => i.value))
+  return AI_NAMES.find((n) => !used.has(n)) ?? AI_NAMES[0]!
 }
 
 function updateSeatButtons(): void {
@@ -375,10 +387,7 @@ function openNewGame(): void {
 }
 
 $('btn-add-seat').addEventListener('click', () => {
-  const rows = $('seat-list').children.length
-  const usedNames = new Set([...$('seat-list').querySelectorAll('input')].map((i) => i.value))
-  const name = AI_NAMES.find((n) => !usedNames.has(n)) ?? `Player ${rows + 1}`
-  $('seat-list').append(seatRow({ name, kind: 'medium' }))
+  $('seat-list').append(seatRow({ name: unusedAiName(), kind: 'medium' }))
   updateSeatButtons()
 })
 
@@ -387,7 +396,7 @@ $('btn-new-cancel').addEventListener('click', () => newDialog.close())
 $('form-new').addEventListener('submit', (event) => {
   event.preventDefault()
   const seats: Seat[] = [...$('seat-list').children].map((li, i) => {
-    const name = li.querySelector('input')!.value.trim() || `Player ${i + 1}`
+    const name = li.querySelector('input')!.value.trim() || humanName(i)
     return { name, kind: li.querySelector('select')!.value as SeatKind }
   })
   const target = Math.round(Number($<HTMLInputElement>('target').value))

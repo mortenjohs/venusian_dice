@@ -21,6 +21,12 @@ export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 6
 export const AI_NAMES = ['Zorg', 'Blip', 'Vexa', 'Orbo', 'Nyx', 'Quill']
 
+/** The default name of a human in seat `index` (0-based): Player 1, Player 2, … */
+export const humanName = (index: number) => `Player ${index + 1}`
+
+/** Whether a name is one the game made up (so it may be replaced), not one somebody typed. */
+export const isDefaultName = (name: string) => /^Player \d+$/.test(name) || AI_NAMES.includes(name) || name === 'You'
+
 /** 'auto': Christmas in December, standard the rest of the year. */
 export type ThemeSetting = 'auto' | ThemeId
 
@@ -58,7 +64,7 @@ export interface Session {
 export const DEFAULT_OPTIONS: Options = { theme: 'auto', aiSpeed: 'normal', animations: true }
 export const DEFAULT_SETUP: Setup = {
   seats: [
-    { name: 'You', kind: 'human' },
+    { name: humanName(0), kind: 'human' },
     { name: 'Zorg', kind: 'hard' },
   ],
   targetScore: DEFAULT_TARGET_SCORE,
@@ -113,7 +119,12 @@ export const saveOptions = (options: Options) => write(KEYS.options, options)
 
 export function loadSetup(): Setup {
   const saved = read(KEYS.setup)
-  return validSetup(saved) ? saved : structuredClone(DEFAULT_SETUP)
+  if (!validSetup(saved)) return structuredClone(DEFAULT_SETUP)
+  // The default human used to be called 'You'.
+  saved.seats.forEach((seat, i) => {
+    if (seat.kind === 'human' && seat.name === 'You') seat.name = humanName(i)
+  })
+  return saved
 }
 
 export const saveSetup = (setup: Setup) => write(KEYS.setup, setup)
