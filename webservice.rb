@@ -1,8 +1,13 @@
+require 'rubygems'
+Gem.use_paths(nil, Gem.path << 'gems/')
+
 require 'sinatra'
 require 'json'
 
+port = '7654'
+
 set :bind, '0.0.0.0'
-set :port, '7654'
+set :port, port
 
 enable :sessions
 
@@ -10,8 +15,10 @@ require './gamemanager.rb'
 require './monty_player.rb'
 
 AI_DIFFICULTY = 9 # 2**n
-AI_ID         =  "AI#{AI_DIFFICULTY}"
+AI_ID         = "AI#{AI_DIFFICULTY}"
 USER_ID       = "Player"
+
+puts "Please browse to: http://localhost:#{port}/game.html"
 
 get '/roll' do
   session[:gamemanager].perform_move(USER_ID, [:roll, nil])
