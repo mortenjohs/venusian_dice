@@ -31,6 +31,8 @@ import {
   type Setup,
   type ThemeSetting,
 } from './settings'
+import { confetti, stopConfetti } from './confetti'
+import { renderResults } from './results'
 import { Sky } from './sky'
 import { countOf, isThemeId, type Theme, THEMES } from './theme'
 
@@ -199,6 +201,7 @@ function apply(move: Move): void {
       const winnerSeat = gm.allPlayers.indexOf(winners[0]!)
       const others = winners.slice(1).map((w) => w.name).join(' and ')
       addLog(winnerSeat, 'end', winners.length === 1 ? `wins with ${winners[0]!.score}!` : `and ${others} share the win with ${winners[0]!.score}!`)
+      celebrate = true
     } else if (isHumanTurn() && setup.seats.filter((s) => s.kind === 'human').length > 1 && seat !== gm.currentIndex) {
       handoffFor = gm.currentIndex
     }
@@ -214,8 +217,36 @@ function addLog(seat: number, kind: LogEntry['kind'], text: string): void {
 function afterChange(): void {
   saveSession({ setup, game: gm.toJSON(), log })
   draw()
+  if (celebrate) {
+    celebrate = false
+    showResults(true)
+  }
   void playAiIfNeeded()
 }
+
+// --- End of game ------------------------------------------------------------------
+
+/** The game has just ended: open the results with confetti after the next draw. */
+let celebrate = false
+const resultsDialog = $<HTMLDialogElement>('dlg-results')
+const confettiCanvas = $<HTMLCanvasElement>('confetti')
+
+const CONFETTI_COLORS = {
+  standard: ['#5be36b', '#ffd24a', '#338ced', '#e76624', '#e24d8b', '#9887ef', '#ffffff'],
+  christmas: ['#e23b3b', '#1fa34a', '#ffd24a', '#ffffff', '#c9d6ff'],
+} as const
+
+function showResults(withConfetti: boolean): void {
+  renderResults(gm, setup.seats)
+  resultsDialog.returnValue = ''
+  if (!resultsDialog.open) resultsDialog.showModal()
+  if (withConfetti && motionOn()) confetti(confettiCanvas, CONFETTI_COLORS[resolveTheme(options.theme)])
+}
+
+resultsDialog.addEventListener('close', () => {
+  stopConfetti(confettiCanvas)
+  if (resultsDialog.returnValue === 'again') startGame(setup)
+})
 
 /** Nothing can be kept (after a roll, or every die is kept): the turn is over and only passing is left. */
 function nothingLeftToKeep(): boolean {
@@ -421,7 +452,9 @@ $('rolled').addEventListener('click', (event) => {
   if (face && isFace(face)) humanMove(keepMove(face))
 })
 $('status').addEventListener('click', (event) => {
-  if ((event.target as HTMLElement).id === 'btn-again') startGame(setup)
+  const id = (event.target as HTMLElement).id
+  if (id === 'btn-again') startGame(setup)
+  else if (id === 'btn-results') showResults(false)
 })
 
 document.addEventListener('keydown', (event) => {

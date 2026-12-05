@@ -97,6 +97,25 @@
 	</form>
 </dialog>
 
+<dialog id="dlg-results" aria-labelledby="results-title">
+	<form method="dialog">
+		<div class="trophy" aria-hidden="true">🏆</div>
+		<h2 id="results-title"></h2>
+		<p id="results-sub" class="muted"></p>
+		<ol id="results-ranking"></ol>
+		<div id="results-chart"></div>
+		<details id="results-details">
+			<summary>Scores by round as a table</summary>
+			<div class="table-wrap"><table id="results-table"></table></div>
+		</details>
+		<div class="dialog-actions">
+			<button value="close">Close</button>
+			<button value="again" class="primary" autofocus>Play again</button>
+		</div>
+	</form>
+</dialog>
+<canvas id="confetti" popover="manual" aria-hidden="true"></canvas>
+
 <dialog id="dlg-rules" aria-labelledby="dlg-rules-title">
 	<form method="dialog">
 		<h2 id="dlg-rules-title">How to play</h2>

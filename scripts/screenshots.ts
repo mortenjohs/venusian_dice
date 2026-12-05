@@ -84,8 +84,20 @@ const fast = { 'venusian-dice/options': { theme: 'standard', aiSpeed: 'fast', an
       'venusian-dice/setup': { seats: [{ name: 'Zorg', kind: 'expert' }, { name: 'Blip', kind: 'easy' }, { name: 'Vexa', kind: 'medium' }], targetScore: 8 },
     },
   )
-  await page.waitForSelector('#btn-again', { timeout: 60_000 })
-  await shot(page, '07-christmas-game-over')
+  await page.waitForSelector('#dlg-results[open]', { timeout: 60_000 })
+  await shot(page, '07-christmas-results')
+  await page.click('#dlg-results button[value="close"]')
+  await shot(page, '07b-christmas-game-over')
+}
+
+// Mobile: the results of a short game between two AIs.
+{
+  const page = await open(
+    { width: 390, height: 844 },
+    { ...fast, 'venusian-dice/setup': { seats: [{ name: 'Zorg', kind: 'hard' }, { name: 'Nyx', kind: 'easy' }], targetScore: 10 } },
+  )
+  await page.waitForSelector('#dlg-results[open]', { timeout: 60_000 })
+  await page.screenshot({ path: `${outDir}/10-mobile-results.png` })
 }
 
 // Mobile, hot-seat with two humans: the hand-off screen.

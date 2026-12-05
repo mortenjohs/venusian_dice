@@ -91,6 +91,7 @@ function renderStatus({ gm, seats, theme, aiThinking, aiTurnDone }: ViewModel): 
       winners.length === 1
         ? el('span', {}, el('span', { className: 'who', textContent: winners[0]!.name }), ` wins with ${best} points!`)
         : el('span', {}, el('span', { className: 'who', textContent: winners.map((w) => w.name).join(' & ') }), ` share the win with ${best} points!`),
+      el('button', { id: 'btn-results', type: 'button', textContent: 'Results' }),
       el('button', { id: 'btn-again', className: 'primary', type: 'button', textContent: 'Play again' }),
     )
     return
