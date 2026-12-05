@@ -1,10 +1,10 @@
 // Draws the game state into the page. No game logic or event wiring here.
 
-import { AI_LEVELS } from '../ai/levels'
 import { type Dice, type DieFace, type Face, LIVESTOCK } from '../game/dice'
 import { count, type Move } from '../game/game'
 import type { GameManager } from '../game/gameManager'
 import type { LogEntry, Seat } from './settings'
+import { t } from './i18n'
 import { countOf, type Theme } from './theme'
 
 export interface ViewModel {
@@ -41,7 +41,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 export function dieImage(theme: Theme, face: DieFace, extraClass = '', id?: number): HTMLImageElement {
-  const alt = face === 'undecided' ? 'Die' : theme.faces[face].one
+  const alt = face === 'undecided' ? t.die : theme.faces[face].one
   const img = el('img', { src: theme.image[face], alt, className: `die ${extraClass}`.trim(), draggable: false })
   if (id !== undefined) img.dataset.die = String(id)
   return img
@@ -55,7 +55,7 @@ function diceRow(theme: Theme, dice: readonly Dice[], extraClass = '', face?: Di
 const ofFace = (dice: readonly Dice[], face: Face) => dice.filter((d) => d.result() === face)
 
 export function seatLabel(seat: Seat): string {
-  return seat.kind === 'human' ? 'Human' : `AI · ${AI_LEVELS[seat.kind].label}`
+  return seat.kind === 'human' ? t.human : t.ai(t.aiLevels[seat.kind].label)
 }
 
 const hasMove = (moves: readonly Move[], kind: Move[0], face: Face | null = null) =>
@@ -87,12 +87,14 @@ function renderStatus({ gm, seats, theme, aiThinking, aiTurnDone }: ViewModel): 
     status.className = 'over'
     const winners = gm.winners
     const best = winners[0]!.score
+    // Names come from the seats, which follow the language ("Player 1" / "Joueur 1").
+    const nameOf = (p: (typeof winners)[number]) => seats[gm.allPlayers.indexOf(p)]?.name ?? p.name
     status.append(
       winners.length === 1
-        ? el('span', {}, el('span', { className: 'who', textContent: winners[0]!.name }), ` wins with ${best} points!`)
-        : el('span', {}, el('span', { className: 'who', textContent: winners.map((w) => w.name).join(' & ') }), ` share the win with ${best} points!`),
-      el('button', { id: 'btn-results', type: 'button', textContent: 'Results' }),
-      el('button', { id: 'btn-again', className: 'primary', type: 'button', textContent: 'Play again' }),
+        ? el('span', {}, el('span', { className: 'who', textContent: nameOf(winners[0]!) }), t.winsWith(best))
+        : el('span', {}, el('span', { className: 'who', textContent: t.list(winners.map(nameOf)) }), t.shareWinWith(best)),
+      el('button', { id: 'btn-results', type: 'button', textContent: t.results }),
+      el('button', { id: 'btn-again', className: 'primary', type: 'button', textContent: t.page.playAgain }),
     )
     return
   }
@@ -105,13 +107,13 @@ function renderStatus({ gm, seats, theme, aiThinking, aiTurnDone }: ViewModel): 
     const total = gm.currentPlayer.score + score
     const text =
       (locked.get('tanks') ?? 0) > (locked.get('deathray') ?? 0)
-        ? ` was beaten by the ${theme.faces.tanks.many.toLowerCase()}: 0 points.`
-        : ` banks ${score} point${score === 1 ? '' : 's'} (total ${total}).`
+        ? t.beatenBy(theme.faces)
+        : t.aiBanks(score, total)
     status.append(el('span', {}, who, text))
     return
   }
   if (seat.kind !== 'human') {
-    status.append(el('span', { className: aiThinking ? 'thinking' : '' }, who, ` (${AI_LEVELS[seat.kind].label}) is playing`))
+    status.append(el('span', { className: aiThinking ? 'thinking' : '' }, who, t.isPlaying(t.aiLevels[seat.kind].label)))
     return
   }
   const game = gm.game
@@ -119,13 +121,13 @@ function renderStatus({ gm, seats, theme, aiThinking, aiTurnDone }: ViewModel): 
   const moves = game.validMoves()
   if (moves.length === 1 && moves[0]![0] === 'pass') {
     // Nothing can be kept: the turn is over, and only scoring it is left.
-    const why = game.freeDice.length === 0 ? ' used every die' : ' has nothing to keep'
-    status.append(el('span', {}, who, `${why}: the turn is over. End it to score.`))
+    const why = game.freeDice.length === 0 ? t.usedEveryDie : t.nothingToKeep
+    status.append(el('span', {}, who, why + t.turnOverEndIt))
     return
   }
-  if (game.state === 'can_roll' && game.lockedDice.length === 0) text = ', your turn: roll the dice!'
-  else if (game.state === 'can_roll') text = ', roll again or bank your points.'
-  else text = ', choose a face to keep.'
+  if (game.state === 'can_roll' && game.lockedDice.length === 0) text = t.yourTurnRoll
+  else if (game.state === 'can_roll') text = t.rollOrBank
+  else text = t.chooseFace
   status.append(el('span', {}, who, text))
 }
 
@@ -140,12 +142,12 @@ function renderKept({ gm, theme, arrivingTanks }: ViewModel): void {
 
   const turnScore = $('turn-score')
   turnScore.className = score === 0 && shown.length > 0 ? 'zero' : ''
-  turnScore.replaceChildren('Turn score: ', el('strong', { textContent: String(score) }))
+  turnScore.replaceChildren(t.turnScore, el('strong', { textContent: String(score) }))
 
   // Death rays are on the left and tanks on the right, so the comparison reads in that order.
   const verdict =
     tanks === 0 && rays === 0
-      ? el('span', { className: 'versus', textContent: 'vs' })
+      ? el('span', { className: 'versus', textContent: t.versus })
       : tanks > rays
         ? el('span', { className: 'versus danger', textContent: `${rays} < ${tanks}` })
         : el('span', { className: 'versus safe', textContent: `${rays} ≥ ${tanks}` })
@@ -173,11 +175,11 @@ function renderKept({ gm, theme, arrivingTanks }: ViewModel): void {
   hint.replaceChildren()
   const missing = LIVESTOCK.filter((f) => !locked.has(f))
   if (tanks > rays) {
-    hint.append(el('span', { className: 'warn', textContent: `${theme.faces.tanks.many} outnumber ${theme.faces.deathray.many.toLowerCase()}: scoring 0 for now.` }))
+    hint.append(el('span', { className: 'warn', textContent: t.outnumber(theme.faces) }))
   } else if (missing.length === 0) {
-    hint.append(el('span', { className: 'good', textContent: 'All three kinds: +3 bonus!' }))
+    hint.append(el('span', { className: 'good', textContent: t.allThreeBonus }))
   } else if (missing.length === 1 && shown.length > 0) {
-    hint.append(`Keep ${theme.faces[missing[0]!].many.toLowerCase()} too for a +3 bonus.`)
+    hint.append(t.keepForBonus(theme.faces, missing[0]!))
   }
 }
 
@@ -188,25 +190,25 @@ function renderRolled({ gm, theme, humanMoves, justRolled, rolling, arrivingTank
   if (rolling && !gm.isOver) {
     // Every die just rolled (tanks too), in no particular grouping; they fly into their groups afterwards.
     const dice = [...game.freeDice, ...game.lockedDice.filter((d) => arrivingTanks.has(d.id))].sort((a, b) => a.id - b.id)
-    title.textContent = 'Rolling…'
+    title.textContent = t.rolling
     const row = diceRow(theme, dice, justRolled ? 'new' : '')
     row.dataset.zone = 'rolling'
     rolled.replaceChildren(row)
     return
   }
   if (gm.isOver) {
-    title.textContent = 'Rolled'
-    rolled.replaceChildren(el('p', { className: 'empty', textContent: 'Game over.' }))
+    title.textContent = t.rolled
+    rolled.replaceChildren(el('p', { className: 'empty', textContent: t.gameOver }))
     return
   }
   if (game.state !== 'keep') {
     const n = game.freeDice.length
-    title.textContent = n === 0 ? 'No dice left' : `${n} ${n === 1 ? 'die' : 'dice'} to roll`
+    title.textContent = n === 0 ? t.noDiceLeft : t.diceToRoll(n)
     // Free dice keep their old faces until rolled again; show them blank.
-    rolled.replaceChildren(n === 0 ? el('p', { className: 'empty', textContent: 'Every die is kept.' }) : diceRow(theme, game.freeDice, '', 'undecided'))
+    rolled.replaceChildren(n === 0 ? el('p', { className: 'empty', textContent: t.everyDieKept }) : diceRow(theme, game.freeDice, '', 'undecided'))
     return
   }
-  title.textContent = game.validMoves().some((m) => m[0] === 'keep') ? 'Rolled: pick one face to keep' : 'Rolled: nothing you can keep'
+  title.textContent = game.validMoves().some((m) => m[0] === 'keep') ? t.pickFace : t.nothingYouCanKeep
   const free = count(game.freeDice)
   const locked = count(game.lockedDice)
   const landing = justRolled ? 'new' : ''
@@ -214,9 +216,9 @@ function renderRolled({ gm, theme, humanMoves, justRolled, rolling, arrivingTank
     const n = free.get(face)!
     const canKeep = hasMove(humanMoves, 'keep', face)
     const caption = canKeep
-      ? `Keep ${countOf(theme, face, n)}`
+      ? t.keep(countOf(theme, face, n))
       : face !== 'deathray' && locked.has(face)
-        ? `${countOf(theme, face, n)} (already kept)`
+        ? t.alreadyKept(countOf(theme, face, n))
         : countOf(theme, face, n)
     const content = [diceRow(theme, ofFace(game.freeDice, face), landing), el('span', { className: 'caption', textContent: caption })]
     if (!canKeep) return el('div', { className: 'group' }, ...content)
@@ -227,21 +229,21 @@ function renderRolled({ gm, theme, humanMoves, justRolled, rolling, arrivingTank
   const tanks = game.lockedDice.filter((d) => arrivingTanks.has(d.id))
   if (tanks.length) {
     groups.push(
-      el('div', { className: 'group tanks' }, diceRow(theme, tanks, landing), el('span', { className: 'caption', textContent: `${countOf(theme, 'tanks', tanks.length)}: set aside` })),
+      el('div', { className: 'group tanks' }, diceRow(theme, tanks, landing), el('span', { className: 'caption', textContent: t.setAside(countOf(theme, 'tanks', tanks.length)) })),
     )
   }
-  rolled.replaceChildren(...(groups.length ? groups : [el('p', { className: 'empty', textContent: `Nothing but ${theme.faces.tanks.many.toLowerCase()}!` })]))
+  rolled.replaceChildren(...(groups.length ? groups : [el('p', { className: 'empty', textContent: t.nothingBut(theme.faces) })]))
 }
 
 function renderActions({ gm, seats, humanMoves, aiTurnDone }: ViewModel): void {
   const roll = $<HTMLButtonElement>('btn-roll')
   const bank = $<HTMLButtonElement>('btn-bank')
   const n = gm.game.freeDice.length
-  roll.textContent = `Roll ${n} ${n === 1 ? 'die' : 'dice'}`
+  roll.textContent = t.rollDice(n)
   roll.disabled = !hasMove(humanMoves, 'roll')
   const score = gm.game.currentTurnScore()
-  bank.textContent = score > 0 ? `Bank ${score} point${score === 1 ? '' : 's'}` : 'End turn'
-  bank.title = score > 0 ? 'Bank the points and end your turn (B)' : 'End your turn with 0 points (B)'
+  bank.textContent = score > 0 ? t.bankPoints(score) : t.endTurn
+  bank.title = score > 0 ? t.bankTitle : t.endTurnTitle
   bank.disabled = !hasMove(humanMoves, 'pass')
   // Highlight rolling when possible; banking only when it is the only move left.
   roll.classList.toggle('primary', !roll.disabled)
@@ -254,16 +256,16 @@ function renderActions({ gm, seats, humanMoves, aiTurnDone }: ViewModel): void {
     const nextSeat = seats[(gm.currentIndex + 1) % seats.length]!
     const roundEnds = gm.currentIndex === seats.length - 1
     next.textContent = roundEnds && gm.allPlayers.some((p, i) => p.score + (i === gm.currentIndex ? gm.game.currentTurnScore() : 0) >= gm.targetScore)
-      ? 'Continue'
+      ? t.continue
       : nextSeat.kind === 'human' && seats.filter((s) => s.kind === 'human').length === 1
-        ? 'Continue: your turn'
-        : `Continue: ${nextSeat.name}'s turn`
+        ? t.continueYourTurn
+        : t.continueTurnOf(nextSeat.name)
   }
   $('actions').hidden = gm.isOver
 }
 
 function renderScores({ gm, seats }: ViewModel): void {
-  $('round').textContent = gm.isOver ? `Final · first to ${gm.targetScore}` : `Round ${gm.round} · first to ${gm.targetScore}`
+  $('round').textContent = gm.isOver ? t.final(gm.targetScore) : t.round(gm.round, gm.targetScore)
   const winners = new Set(gm.winners)
   $('scoreboard').replaceChildren(
     ...gm.allPlayers.map((player, i) => {
@@ -275,7 +277,7 @@ function renderScores({ gm, seats }: ViewModel): void {
       return el(
         'li',
         { className: classes, ariaCurrent: current ? 'true' : null },
-        el('span', { className: 'name', textContent: (winners.has(player) ? '🏆 ' : '') + player.name }),
+        el('span', { className: 'name', textContent: (winners.has(player) ? '🏆 ' : '') + (seats[i]?.name ?? player.name) }),
         el('span', { className: 'points' }, String(player.score), turn > 0 ? el('small', { textContent: `+${turn}` }) : ''),
         el('span', { className: 'kind', textContent: seatLabel(seats[i]!) }),
         bar,
@@ -284,33 +286,17 @@ function renderScores({ gm, seats }: ViewModel): void {
   )
 }
 
-function renderLog({ log, seats }: ViewModel): void {
+function renderLog({ log, seats, theme }: ViewModel): void {
   $('log').replaceChildren(
-    ...[...log].reverse().map((entry) =>
-      el('li', { className: entry.kind }, el('span', { className: 'who', textContent: seats[entry.seat]?.name ?? '' }), ' ', entry.text),
-    ),
+    ...[...log].reverse().map((entry) => {
+      // Entries saved before the log had events carry their (English) text.
+      const text = entry.event ? t.log(entry.event, theme.faces) : (entry.text ?? '')
+      return el('li', { className: entry.kind }, el('span', { className: 'who', textContent: seats[entry.seat]?.name ?? '' }), ' ', text)
+    }),
   )
 }
 
 export function renderRules(theme: Theme): void {
-  const f = theme.faces
   const img = (face: DieFace) => `<img class="inline-die" src="${theme.image[face]}" alt="">`
-  $('rules').innerHTML = `
-    <p>You are Venusians abducting Earthlings. Score the most points; the game ends after the round in which someone reaches the target score.</p>
-    <h3>Your turn</h3>
-    <ul>
-      <li><strong>Roll</strong> all your free dice. ${img('tanks')} ${f.tanks.many} are set aside automatically.</li>
-      <li><strong>Keep</strong> all dice of one face: ${img('deathray')} ${f.deathray.many.toLowerCase()}, or one kind of Earthling: ${img('cow')} ${f.cow.many.toLowerCase()}, ${img('human')} ${f.human.many.toLowerCase()} or ${img('chicken')} ${f.chicken.many.toLowerCase()}.</li>
-      <li>Each kind of Earthling can be kept only <em>once</em> per turn; ${f.deathray.many.toLowerCase()} can be kept again and again.</li>
-      <li>Then roll the rest again, or <strong>bank</strong> your points and end the turn.</li>
-      <li>If you can't keep anything after a roll, or every die is kept, your turn ends at once and is scored.</li>
-    </ul>
-    <h3>Scoring</h3>
-    <ul>
-      <li>1 point per Earthling kept, +3 if you kept all three kinds.</li>
-      <li>But if ${f.tanks.many.toLowerCase()} outnumber ${f.deathray.many.toLowerCase()} when the turn ends, it scores 0.</li>
-      <li>${f.deathray.one} is on two faces of each die, so it comes up twice as often.</li>
-    </ul>
-    <h3>Shortcuts</h3>
-    <p><kbd>R</kbd> roll, <kbd>B</kbd> bank, <kbd>C</kbd> or <kbd>Enter</kbd> continue after an AI's turn.</p>`
+  $('rules').innerHTML = t.rules(theme.faces, img)
 }

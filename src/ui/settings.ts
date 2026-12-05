@@ -2,6 +2,7 @@
 
 import { type AiLevel, isAiLevel } from '../ai/levels'
 import { DEFAULT_TARGET_SCORE, type SavedGame } from '../game/gameManager'
+import { isDefaultHumanName, isLanguage, type LanguageSetting, type LogEvent, t } from './i18n'
 import { isThemeId, type ThemeId } from './theme'
 
 export type SeatKind = 'human' | AiLevel
@@ -15,17 +16,19 @@ export type AiSpeed = 'slow' | 'normal' | 'fast'
 
 /** Pause before each AI move, in ms, so people can follow what it does. */
 export const AI_DELAY: Readonly<Record<AiSpeed, number>> = { slow: 1500, normal: 800, fast: 250 }
-export const AI_SPEED_LABELS: Readonly<Record<AiSpeed, string>> = { slow: 'Slow', normal: 'Normal', fast: 'Fast' }
 
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 6
 export const AI_NAMES = ['Zorg', 'Blip', 'Vexa', 'Orbo', 'Nyx', 'Quill']
 
-/** The default name of a human in seat `index` (0-based): Player 1, Player 2, … */
-export const humanName = (index: number) => `Player ${index + 1}`
+/** The default name of a human in seat `index` (0-based): Player 1, Player 2, … in the current language. */
+export const humanName = (index: number) => t.playerName(index + 1)
+
+/** Whether a name is a default human one (in any language), not one somebody typed. */
+export const isDefaultHuman = (name: string) => isDefaultHumanName(name) || name === 'You'
 
 /** Whether a name is one the game made up (so it may be replaced), not one somebody typed. */
-export const isDefaultName = (name: string) => /^Player \d+$/.test(name) || AI_NAMES.includes(name) || name === 'You'
+export const isDefaultName = (name: string) => isDefaultHuman(name) || AI_NAMES.includes(name)
 
 /** 'auto': Christmas in December, standard the rest of the year. */
 export type ThemeSetting = 'auto' | ThemeId
@@ -35,6 +38,8 @@ export interface Options {
   aiSpeed: AiSpeed
   /** Falling snow, twinkling stars and moving dice. Also off when the device asks for reduced motion. */
   animations: boolean
+  /** 'auto': the browser's language, if we have it. */
+  language: LanguageSetting
 }
 
 export function resolveTheme(setting: ThemeSetting, today = new Date()): ThemeId {
@@ -52,7 +57,10 @@ export type LogKind = 'roll' | 'keep' | 'bank' | 'bust' | 'end'
 export interface LogEntry {
   seat: number
   kind: LogKind
-  text: string
+  /** What happened; worded when shown, in the language of the moment. */
+  event?: LogEvent
+  /** Text of an entry saved before entries had events. */
+  text?: string
 }
 
 export interface Session {
@@ -61,13 +69,16 @@ export interface Session {
   log: LogEntry[]
 }
 
-export const DEFAULT_OPTIONS: Options = { theme: 'auto', aiSpeed: 'normal', animations: true }
-export const DEFAULT_SETUP: Setup = {
-  seats: [
-    { name: humanName(0), kind: 'human' },
-    { name: 'Zorg', kind: 'hard' },
-  ],
-  targetScore: DEFAULT_TARGET_SCORE,
+export const DEFAULT_OPTIONS: Options = { theme: 'auto', aiSpeed: 'normal', animations: true, language: 'auto' }
+/** You against a Hard AI, the human named in the current language. */
+export function defaultSetup(): Setup {
+  return {
+    seats: [
+      { name: humanName(0), kind: 'human' },
+      { name: 'Zorg', kind: 'hard' },
+    ],
+    targetScore: DEFAULT_TARGET_SCORE,
+  }
 }
 
 const KEYS = { options: 'venusian-dice/options', setup: 'venusian-dice/setup', session: 'venusian-dice/session' }
@@ -112,6 +123,7 @@ export function loadOptions(): Options {
     theme: typeof saved.theme === 'string' && (saved.theme === 'auto' || isThemeId(saved.theme)) ? saved.theme : DEFAULT_OPTIONS.theme,
     aiSpeed: typeof saved.aiSpeed === 'string' && saved.aiSpeed in AI_DELAY ? (saved.aiSpeed as AiSpeed) : DEFAULT_OPTIONS.aiSpeed,
     animations: typeof saved.animations === 'boolean' ? saved.animations : DEFAULT_OPTIONS.animations,
+    language: saved.language === 'auto' || isLanguage(saved.language) ? saved.language : DEFAULT_OPTIONS.language,
   }
 }
 
@@ -119,7 +131,7 @@ export const saveOptions = (options: Options) => write(KEYS.options, options)
 
 export function loadSetup(): Setup {
   const saved = read(KEYS.setup)
-  if (!validSetup(saved)) return structuredClone(DEFAULT_SETUP)
+  if (!validSetup(saved)) return defaultSetup()
   // The default human used to be called 'You'.
   saved.seats.forEach((seat, i) => {
     if (seat.kind === 'human' && seat.name === 'You') seat.name = humanName(i)

@@ -5,6 +5,7 @@
 
 import { LIVESTOCK, type Livestock } from '../game/dice'
 import type { GameManager } from '../game/gameManager'
+import { t } from './i18n'
 import { $ } from './render'
 import type { Seat } from './settings'
 import type { Theme } from './theme'
@@ -154,13 +155,13 @@ function lineChart(lines: readonly Line[], options: { title: string; height: num
   }
   const every = Math.ceil(rounds / (W < 420 ? 6 : 12))
   for (let r = 0; r <= rounds; r += every) grid.append(svg('text', { x: x(r), y: H - m.bottom + 16, class: 'tick x' }, String(r)))
-  grid.append(svg('text', { x: (m.left + W - m.right) / 2, y: H - 2, class: 'axis-title' }, 'Round'))
+  grid.append(svg('text', { x: (m.left + W - m.right) / 2, y: H - 2, class: 'axis-title' }, t.roundAxis))
   chart.append(grid)
 
   if (target !== null) {
     chart.append(
       svg('line', { x1: m.left, x2: W - m.right, y1: y(target), y2: y(target), class: 'target' }),
-      svg('text', { x: m.left + 4, y: y(target) - 6, class: 'target-label' }, `Target ${target}`),
+      svg('text', { x: m.left + 4, y: y(target) - 6, class: 'target-label' }, t.target(target)),
     )
   }
 
@@ -204,7 +205,7 @@ function lineChart(lines: readonly Line[], options: { title: string; height: num
           row.append(swatch(l.style), html('span', '', l.name), html('strong', '', String(v)))
           return row
         })
-      tip.replaceChildren(html('div', 'tip-head', r === 0 ? 'Start' : `After round ${r}`), ...rows)
+      tip.replaceChildren(html('div', 'tip-head', r === 0 ? t.start : t.afterRound(r)), ...rows)
       tip.hidden = false
       tip.style.left = `${(x(r) / W) * 100}%`
       tip.classList.toggle('flip', x(r) > W / 2)
@@ -256,7 +257,7 @@ function abductionBars(byPlayer: readonly Record<Livestock, number>[], names: re
     const total = LIVESTOCK.reduce((sum, kind) => sum + counts[kind], 0)
     const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'bar-chart', role: 'img' })
     chart.append(
-      svg('title', {}, `${names[i]}: ${LIVESTOCK.map((kind) => `${counts[kind]} ${theme.faces[kind].many.toLowerCase()}`).join(', ')}.`),
+      svg('title', {}, `${names[i]}: ${LIVESTOCK.map((kind) => t.count(theme.faces, kind, counts[kind])).join(', ')}.`),
       svg('line', { x1: m.side - 2, x2: W - m.side + 2, y1: baseline + 0.5, y2: baseline + 0.5, class: 'baseline' }),
     )
     LIVESTOCK.forEach((kind, k) => {
@@ -268,13 +269,13 @@ function abductionBars(byPlayer: readonly Record<Livestock, number>[], names: re
         const r = Math.min(4, h, barW / 2)
         const d = `M${x},${baseline}V${baseline - h + r}Q${x},${baseline - h} ${x + r},${baseline - h}H${x + barW - r}Q${x + barW},${baseline - h} ${x + barW},${baseline - h + r}V${baseline}Z`
         const bar = svg('path', { d, fill: LIVESTOCK_STYLES[kind].color })
-        bar.append(svg('title', {}, `${names[i]}: ${v} ${(v === 1 ? theme.faces[kind].one : theme.faces[kind].many).toLowerCase()}`))
+        bar.append(svg('title', {}, `${names[i]}: ${t.count(theme.faces, kind, v)}`))
         chart.append(bar)
       }
       chart.append(svg('text', { x: x + barW / 2, y: baseline - h - 4, class: 'bar-value' }, String(v)))
     })
     const cell = html('div', 'small-chart')
-    cell.append(html('div', 'small-title', names[i]), chart, html('div', 'small-total', `${total} in all`))
+    cell.append(html('div', 'small-title', names[i]), chart, html('div', 'small-total', t.inAll(total)))
     row.append(cell)
   })
   // One legend for all the charts: the bars come in this order in each.
@@ -288,7 +289,7 @@ function abductionBars(byPlayer: readonly Record<Livestock, number>[], names: re
       return li
     }),
   )
-  return figure('Earthlings abducted, by player', row, legend)
+  return figure(t.abductedByPlayer, row, legend)
 }
 
 /** Fills in the results dialog for a finished game. */
@@ -298,8 +299,8 @@ export function renderResults(gm: GameManager, seats: readonly Seat[], theme: Th
   const names = seats.map((s) => s.name)
   const rounds = gm.round - 1
   $('results-title').textContent =
-    winners.length === 1 ? `${winners[0]!.name} wins!` : `${winners.map((w) => w.name).join(' & ')} share the win!`
-  $('results-sub').textContent = `With ${best} points, after ${rounds} round${rounds === 1 ? '' : 's'}.`
+    winners.length === 1 ? t.resultsWins(names[gm.allPlayers.indexOf(winners[0]!)]!) : t.resultsShareWin(winners.map((w) => names[gm.allPlayers.indexOf(w)]!))
+  $('results-sub').textContent = t.resultsSub(best, rounds)
 
   const ranking = gm.allPlayers
     .map((p, i) => ({ p, i }))
@@ -320,11 +321,11 @@ export function renderResults(gm: GameManager, seats: readonly Seat[], theme: Th
   charts.replaceChildren(
     lineChart(
       scores.map((values, i) => ({ name: names[i]!, values, style: PLAYER_STYLES[i % PLAYER_STYLES.length]! })),
-      { title: 'Score by round', height: 240, target: gm.targetScore },
+      { title: t.scoreByRound, height: 240, target: gm.targetScore },
     ),
     lineChart(
       LIVESTOCK.map((kind) => ({ name: theme.faces[kind].many, values: abductions[kind], style: LIVESTOCK_STYLES[kind], icon: theme.image[kind] })),
-      { title: 'Earthlings abducted by all players', height: 200 },
+      { title: t.abductedByAll, height: 200 },
     ),
     abductionBars(byPlayer, names, theme),
   )

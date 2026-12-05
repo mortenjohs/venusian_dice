@@ -13,20 +13,20 @@
 <header class="topbar">
 	<h1 id="title">Venusian Dice</h1>
 	<nav>
-		<button id="btn-new" type="button">New game</button>
-		<button id="btn-rules" type="button">How to play</button>
-		<button id="btn-about" type="button">About</button>
-		<button id="btn-options" type="button">Options</button>
+		<button id="btn-new" type="button" data-i18n="newGame">New game</button>
+		<button id="btn-rules" type="button" data-i18n="howToPlay">How to play</button>
+		<button id="btn-about" type="button" data-i18n="about">About</button>
+		<button id="btn-options" type="button" data-i18n="options">Options</button>
 	</nav>
 </header>
 
 <main>
-	<section id="table" aria-label="Current turn">
+	<section id="table" aria-label="Current turn" data-i18n-aria-label="currentTurn">
 		<div id="status" aria-live="polite"></div>
 
 		<div class="area" id="kept-area">
 			<div class="area-head">
-				<h2>Kept this turn</h2>
+				<h2 data-i18n="keptThisTurn">Kept this turn</h2>
 				<div id="turn-score"></div>
 			</div>
 			<div id="battle"></div>
@@ -35,9 +35,9 @@
 		</div>
 
 		<div id="actions">
-			<button id="btn-roll" class="primary" type="button" title="Shortcut: R">Roll</button>
-			<button id="btn-bank" type="button" title="Shortcut: B">Bank</button>
-			<button id="btn-continue" class="primary" type="button" title="Shortcut: C or Enter" hidden>Continue</button>
+			<button id="btn-roll" class="primary" type="button" title="Shortcut: R" data-i18n-title="rollShortcut">Roll</button>
+			<button id="btn-bank" type="button" title="Shortcut: B" data-i18n-title="bankShortcut">Bank</button>
+			<button id="btn-continue" class="primary" type="button" title="Shortcut: C or Enter" data-i18n-title="continueShortcut" hidden>Continue</button>
 		</div>
 
 		<div class="area" id="rolled-area">
@@ -48,52 +48,53 @@
 	</section>
 
 	<aside>
-		<section id="scores" aria-label="Scores">
-			<div class="area-head"><h2>Scores</h2><div id="round"></div></div>
+		<section id="scores" aria-label="Scores" data-i18n-aria-label="scores">
+			<div class="area-head"><h2 data-i18n="scores">Scores</h2><div id="round"></div></div>
 			<ol id="scoreboard"></ol>
 		</section>
-		<section id="log-section" aria-label="Game log">
-			<h2>Game log</h2>
+		<section id="log-section" aria-label="Game log" data-i18n-aria-label="gameLog">
+			<h2 data-i18n="gameLog">Game log</h2>
 			<ol id="log"></ol>
 		</section>
 	</aside>
 </main>
 
 <footer>
-	<p>An unofficial fan version of Martian Dice, a game by Scott Almes (<a href="https://boardgamegeek.com/boardgame/99875/martian-dice">BoardGameGeek</a>).</p>
-	<p><a href="https://github.com/mortenjohs/venusian_dice">Source on GitHub</a></p>
+	<p data-i18n-html="footerCredit">An unofficial fan version of Martian Dice, a game by Scott Almes (<a href="https://boardgamegeek.com/boardgame/99875/martian-dice">BoardGameGeek</a>).</p>
+	<p><a href="https://github.com/mortenjohs/venusian_dice" data-i18n="sourceOnGitHub">Source on GitHub</a></p>
 </footer>
 
 <div id="handoff" class="overlay" hidden>
 	<div class="card">
-		<p>Pass the device to</p>
+		<p data-i18n="passDeviceTo">Pass the device to</p>
 		<p id="handoff-name" class="big"></p>
-		<button id="btn-handoff" class="primary" type="button">Start turn</button>
+		<button id="btn-handoff" class="primary" type="button" data-i18n="startTurn">Start turn</button>
 	</div>
 </div>
 
 <dialog id="dlg-new" aria-labelledby="dlg-new-title">
 	<form method="dialog" id="form-new">
-		<h2 id="dlg-new-title">New game</h2>
-		<p class="muted">Play on one device: mix humans and AIs in any order. Seats play in this order.</p>
+		<h2 id="dlg-new-title" data-i18n="newGame">New game</h2>
+		<p class="muted" data-i18n="newGameIntro">Play on one device: mix humans and AIs in any order. Seats play in this order.</p>
 		<ol id="seat-list"></ol>
-		<button id="btn-add-seat" type="button">Add player</button>
-		<label class="row">First to <input id="target" type="number" min="5" max="100" step="1" required> points</label>
+		<button id="btn-add-seat" type="button" data-i18n="addPlayer">Add player</button>
+		<label class="row"><span data-i18n="firstTo">First to</span> <input id="target" type="number" min="5" max="100" step="1" required> <span data-i18n="points">points</span></label>
 		<div class="dialog-actions">
-			<button value="cancel" type="button" id="btn-new-cancel">Cancel</button>
-			<button value="start" class="primary" id="btn-new-start">Start game</button>
+			<button value="cancel" type="button" id="btn-new-cancel" data-i18n="cancel">Cancel</button>
+			<button value="start" class="primary" id="btn-new-start" data-i18n="startGame">Start game</button>
 		</div>
 	</form>
 </dialog>
 
 <dialog id="dlg-options" aria-labelledby="dlg-options-title">
 	<form method="dialog">
-		<h2 id="dlg-options-title">Options</h2>
-		<label class="row">Theme <select id="opt-theme"></select></label>
-		<label class="row">AI speed <select id="opt-speed"></select></label>
-		<label class="row"><input type="checkbox" id="opt-animations"> Animations: night sky, snow and moving dice</label>
-		<p class="muted small" id="opt-animations-note" hidden>Your device asks for reduced motion, so animations stay off.</p>
-		<div class="dialog-actions"><button class="primary">Done</button></div>
+		<h2 id="dlg-options-title" data-i18n="options">Options</h2>
+		<label class="row"><span data-i18n="language">Language</span> <select id="opt-language"></select></label>
+		<label class="row"><span data-i18n="theme">Theme</span> <select id="opt-theme"></select></label>
+		<label class="row"><span data-i18n="aiSpeed">AI speed</span> <select id="opt-speed"></select></label>
+		<label class="row"><input type="checkbox" id="opt-animations"> <span data-i18n="animations">Animations: night sky, snow and moving dice</span></label>
+		<p class="muted small" id="opt-animations-note" data-i18n="reducedMotionNote" hidden>Your device asks for reduced motion, so animations stay off.</p>
+		<div class="dialog-actions"><button class="primary" data-i18n="done">Done</button></div>
 	</form>
 </dialog>
 
@@ -105,8 +106,8 @@
 		<ol id="results-ranking"></ol>
 		<div id="results-charts"></div>
 		<div class="dialog-actions">
-			<button value="close">Close</button>
-			<button value="again" class="primary" id="btn-results-again">Play again</button>
+			<button value="close" data-i18n="close">Close</button>
+			<button value="again" class="primary" id="btn-results-again" data-i18n="playAgain">Play again</button>
 		</div>
 	</form>
 </dialog>
@@ -114,37 +115,17 @@
 
 <dialog id="dlg-rules" aria-labelledby="dlg-rules-title">
 	<form method="dialog">
-		<h2 id="dlg-rules-title">How to play</h2>
+		<h2 id="dlg-rules-title" data-i18n="howToPlay">How to play</h2>
 		<div id="rules"></div>
-		<div class="dialog-actions"><button class="primary">Got it</button></div>
+		<div class="dialog-actions"><button class="primary" data-i18n="gotIt">Got it</button></div>
 	</form>
 </dialog>
 
 <dialog id="dlg-about" aria-labelledby="dlg-about-title">
 	<form method="dialog">
-		<h2 id="dlg-about-title">About</h2>
-		<div class="about">
-			<p><strong>Venusian Dice</strong> is a fan version of <strong>Martian Dice</strong>, designed by <strong>Scott Almes</strong> and first published in 2011 by Tasty Minstrel Games. Read more about it, and find the real thing, on <a href="https://boardgamegeek.com/boardgame/99875/martian-dice" target="_blank" rel="noopener">BoardGameGeek</a>.</p>
-			<p class="muted">It is unofficial and not affiliated with the designer or the publishers. If you like it, buy the game!</p>
-
-			<h3>From dice to browser</h3>
-			<ol class="timeline">
-				<li>
-					<span class="when">2011</span>
-					<div><strong>The dice game.</strong> Thirteen custom dice, a push-your-luck turn and a simple question: keep rolling for more Earthlings, or stop before the tanks win?</div>
-				</li>
-				<li>
-					<span class="when">2013</span>
-					<div><strong>The Ruby version.</strong> I bought the game at Spiel in Essen in October 2013. Soon after, I implemented the rules in Ruby to explore the strategy, with an AI that tries hundreds of random ways to finish the turn before each move, and a test harness pitting it against random play. In December it became a small web game (Sinatra and jQuery) for playing against the AI: the <em>Christmas Edition</em>, with Santas, reindeer and snowpeople, packaged as a Mac app and a Windows program.</div>
-				</li>
-				<li>
-					<span class="when">2026</span>
-					<div><strong>This version.</strong> Ported to TypeScript and running entirely in the browser, with no server or install. Games recorded from the Ruby code were replayed to make sure the rules match exactly. New: the game ends at a target score, up to six players can share one device, and there are four AI levels. The top two compute the best play for a turn exactly; <em>Expert</em> plays for the best chance of winning the game rather than the most points. The Christmas dice are still here: choose the theme under Options. And the aliens moved from Mars to Venus, hence the new name. Ported with the help of LLMs.</div>
-				</li>
-			</ol>
-			<p><a href="https://github.com/mortenjohs/venusian_dice" target="_blank" rel="noopener">Source code on GitHub</a></p>
-		</div>
-		<div class="dialog-actions"><button class="primary">Close</button></div>
+		<h2 id="dlg-about-title" data-i18n="about">About</h2>
+		<div class="about" data-i18n-html="aboutBody"></div>
+		<div class="dialog-actions"><button class="primary" data-i18n="close">Close</button></div>
 	</form>
 </dialog>
 

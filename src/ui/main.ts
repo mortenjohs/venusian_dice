@@ -2,20 +2,20 @@
 // and wires up the controls. Drawing is in render.ts.
 
 import type { EndGameContext } from '../ai/endgame'
-import { AI_LEVEL_IDS, AI_LEVELS } from '../ai/levels'
+import { AI_LEVEL_IDS } from '../ai/levels'
 import type { AiRequest, AiResponse } from '../ai/worker'
 import { count, type Move, PASS, ROLL, keepMove } from '../game/game'
 import { GameManager } from '../game/gameManager'
 import { Player } from '../game/player'
-import { isFace } from '../game/dice'
+import { type Face, isFace } from '../game/dice'
 import { captureDice, flightTime, flyMovedDice, hideDiceInFlight, preloadFaces, ROLL_TIME, setDiceMotion, tumbleNewDice } from './animate'
 import { $, render, renderRules, renderStatusOnly, type ViewModel } from './render'
 import {
   AI_DELAY,
   AI_NAMES,
   humanName,
+  isDefaultHuman,
   isDefaultName,
-  AI_SPEED_LABELS,
   type AiSpeed,
   type LogEntry,
   loadOptions,
@@ -36,13 +36,16 @@ import {
 import { confetti, stopConfetti } from './confetti'
 import { renderResults } from './results'
 import { Sky } from './sky'
-import { countOf, isThemeId, type Theme, THEMES } from './theme'
+import { isLanguage, LANGUAGE_IDS, LANGUAGES, type LanguageSetting, type LogEvent, resolveLanguage, setLanguage, t } from './i18n'
+import { getTheme, isThemeId, type Theme, THEME_IDS } from './theme'
 
 const LOG_LIMIT = 60
 
 let options: Options = loadOptions()
 
-const currentTheme = (): Theme => THEMES[resolveTheme(options.theme)]
+const currentTheme = (): Theme => getTheme(resolveTheme(options.theme))
+
+setLanguage(resolveLanguage(options.language))
 
 // --- Motion and the night sky ---------------------------------------------------
 
@@ -150,7 +153,6 @@ function restoreOrStart(): void {
 function apply(move: Move): void {
   const seat = gm.currentIndex
   const game = gm.game
-  const theme = currentTheme()
   const tanksBefore = count(game.lockedDice).get('tanks') ?? 0
   const freeBefore = count(game.freeDice)
   const lockedBefore = new Set(game.lockedDice.map((d) => d.id))
@@ -187,22 +189,22 @@ function apply(move: Move): void {
 
   if (move[0] === 'roll') {
     const tanks = (count(game.lockedDice).get('tanks') ?? 0) - tanksBefore
-    const rolled: string[] = []
-    for (const [face, n] of count(game.freeDice)) if (isFace(face)) rolled.push(countOf(theme, face, n))
-    if (tanks > 0) rolled.push(countOf(theme, 'tanks', tanks))
-    addLog(seat, 'roll', `rolled ${rolled.join(', ')}.`)
+    const faces: [Face, number][] = []
+    for (const [face, n] of count(game.freeDice)) if (isFace(face)) faces.push([face, n])
+    if (tanks > 0) faces.push(['tanks', tanks])
+    addLog(seat, 'roll', { type: 'rolled', faces })
   } else if (move[0] === 'keep') {
-    addLog(seat, 'keep', `kept ${countOf(theme, move[1], freeBefore.get(move[1]) ?? 0)}.`)
+    addLog(seat, 'keep', { type: 'kept', face: move[1], n: freeBefore.get(move[1]) ?? 0 })
   } else if (move[0] === 'pass') {
     const result = gm.lastTurn!
-    if (forcedEnd) addLog(seat, 'keep', allDiceUsed ? 'used every die: turn over.' : 'had nothing to keep: turn over.')
-    if (result.bust) addLog(seat, 'bust', `was beaten by the ${theme.faces.tanks.many.toLowerCase()}: 0 points.`)
-    else addLog(seat, 'bank', `banked ${result.score} point${result.score === 1 ? '' : 's'} (total ${gm.allPlayers[seat]!.score}).`)
+    if (forcedEnd) addLog(seat, 'keep', { type: allDiceUsed ? 'usedEveryDie' : 'nothingToKeep' })
+    if (result.bust) addLog(seat, 'bust', { type: 'bust' })
+    else addLog(seat, 'bank', { type: 'banked', score: result.score, total: gm.allPlayers[seat]!.score })
     if (gm.isOver) {
       const winners = gm.winners
       const winnerSeat = gm.allPlayers.indexOf(winners[0]!)
-      const others = winners.slice(1).map((w) => w.name).join(' and ')
-      addLog(winnerSeat, 'end', winners.length === 1 ? `wins with ${winners[0]!.score}!` : `and ${others} share the win with ${winners[0]!.score}!`)
+      const score = winners[0]!.score
+      addLog(winnerSeat, 'end', winners.length === 1 ? { type: 'wins', score } : { type: 'shareWin', others: winners.slice(1).map((w) => w.name), score })
       celebrate = true
     } else if (isHumanTurn() && setup.seats.filter((s) => s.kind === 'human').length > 1 && seat !== gm.currentIndex) {
       handoffFor = gm.currentIndex
@@ -211,8 +213,8 @@ function apply(move: Move): void {
   afterChange()
 }
 
-function addLog(seat: number, kind: LogEntry['kind'], text: string): void {
-  log.push({ seat, kind, text })
+function addLog(seat: number, kind: LogEntry['kind'], event: LogEvent): void {
+  log.push({ seat, kind, event })
   if (log.length > LOG_LIMIT) log.splice(0, log.length - LOG_LIMIT)
 }
 
@@ -349,20 +351,21 @@ const newDialog = $<HTMLDialogElement>('dlg-new')
 
 function seatRow(seat: Seat): HTMLLIElement {
   const li = document.createElement('li')
-  const name = Object.assign(document.createElement('input'), { value: seat.name, maxLength: 20, required: true, ariaLabel: 'Name' })
-  const kind = Object.assign(document.createElement('select'), { ariaLabel: 'Player type' })
-  kind.append(new Option('Human', 'human'), ...AI_LEVEL_IDS.map((l) => new Option(`AI · ${AI_LEVELS[l].label}`, l)))
+  const name = Object.assign(document.createElement('input'), { value: seat.name, maxLength: 20, required: true, ariaLabel: t.nameLabel })
+  const kind = Object.assign(document.createElement('select'), { ariaLabel: t.playerTypeLabel })
+  kind.append(new Option(t.human, 'human'), ...AI_LEVEL_IDS.map((l) => new Option(t.ai(t.aiLevels[l].label), l)))
   kind.value = seat.kind
-  kind.title = seat.kind === 'human' ? '' : AI_LEVELS[seat.kind].description
+  const describe = () => (kind.title = kind.value === 'human' ? '' : t.aiLevels[kind.value as keyof typeof t.aiLevels].description)
+  describe()
   kind.addEventListener('change', () => {
-    kind.title = kind.value === 'human' ? '' : AI_LEVELS[kind.value as keyof typeof AI_LEVELS].description
+    describe()
     // A made-up name follows the switch between human and AI; a typed one stays.
-    const wasHuman = /^Player \d+$/.test(name.value) || name.value === 'You'
+    const wasHuman = isDefaultHuman(name.value)
     if (isDefaultName(name.value) && wasHuman !== (kind.value === 'human')) {
       name.value = kind.value === 'human' ? humanName([...$('seat-list').children].indexOf(li)) : unusedAiName()
     }
   })
-  const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon-button', textContent: '✕', ariaLabel: 'Remove player' })
+  const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon-button', textContent: '✕', ariaLabel: t.removePlayer })
   remove.addEventListener('click', () => {
     li.remove()
     updateSeatButtons()
@@ -383,7 +386,9 @@ function updateSeatButtons(): void {
 }
 
 function openNewGame(): void {
-  $('seat-list').replaceChildren(...setup.seats.map(seatRow))
+  // Default human names in the current language ("Player 2" becomes "Joueur 2").
+  const seats = setup.seats.map((seat, i) => (seat.kind === 'human' && isDefaultHuman(seat.name) ? { ...seat, name: humanName(i) } : seat))
+  $('seat-list').replaceChildren(...seats.map(seatRow))
   $<HTMLInputElement>('target').value = String(setup.targetScore)
   updateSeatButtons()
   newDialog.showModal()
@@ -411,19 +416,37 @@ $('form-new').addEventListener('submit', (event) => {
 
 const themeSelect = $<HTMLSelectElement>('opt-theme')
 const speedSelect = $<HTMLSelectElement>('opt-speed')
-themeSelect.append(
-  new Option('Automatic (Christmas in December)', 'auto'),
-  ...Object.entries(THEMES).map(([id, t]) => new Option(t.label, id)),
-)
+const languageSelect = $<HTMLSelectElement>('opt-language')
 const animationsBox = $<HTMLInputElement>('opt-animations')
-speedSelect.append(...Object.entries(AI_SPEED_LABELS).map(([id, label]) => new Option(label, id)))
+
+/** Fills the option lists in the current language and shows the current choices. */
+function fillOptions(): void {
+  themeSelect.replaceChildren(new Option(t.themeAuto, 'auto'), ...THEME_IDS.map((id) => new Option(t.themes[id].label, id)))
+  speedSelect.replaceChildren(...Object.entries(t.aiSpeeds).map(([id, label]) => new Option(label, id)))
+  // Each language under its own name, so it can be found whatever the page is in.
+  languageSelect.replaceChildren(new Option(t.languageAuto, 'auto'), ...LANGUAGE_IDS.map((id) => new Option(LANGUAGES[id].native, id)))
+  themeSelect.value = options.theme
+  speedSelect.value = options.aiSpeed
+  languageSelect.value = options.language
+  animationsBox.checked = options.animations
+}
 
 $('btn-options').addEventListener('click', () => {
-  themeSelect.value = options.theme
-  animationsBox.checked = options.animations
+  fillOptions()
   $('opt-animations-note').hidden = !deviceReducedMotion.matches
-  speedSelect.value = options.aiSpeed
   $<HTMLDialogElement>('dlg-options').showModal()
+})
+languageSelect.addEventListener('change', () => {
+  const value = languageSelect.value
+  if (value === 'auto' || isLanguage(value)) options = { ...options, language: value as LanguageSetting }
+  saveOptions(options)
+  setLanguage(resolveLanguage(options.language))
+  // Default player names follow the language: "Player 1" becomes "Joueur 1".
+  setup.seats = setup.seats.map((seat, i) => (seat.kind === 'human' && isDefaultHuman(seat.name) ? { ...seat, name: humanName(i) } : seat))
+  saveSession({ setup, game: gm.toJSON(), log })
+  fillOptions()
+  draw()
+  if (resultsDialog.open) renderResults(gm, setup.seats, currentTheme())
 })
 themeSelect.addEventListener('change', () => {
   const value = themeSelect.value
