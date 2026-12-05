@@ -107,3 +107,33 @@ describe('GameManager: saving', () => {
     expect(GameManager.fromJSON(saved).targetScore).toBe(Infinity)
   })
 })
+
+describe('GameManager: score history', () => {
+  it('records each player\'s total after every round, and survives saving', () => {
+    const { gm, queue } = game(['a', 'b'], 10)
+    playTurn(gm, 4, queue)
+    playTurn(gm, 2, queue)
+    playTurn(gm, 0, queue)
+    expect(gm.scoreHistory).toEqual([
+      [0, 4, 4],
+      [0, 2],
+    ])
+    playTurn(gm, 7, queue)
+    expect(gm.isOver).toBe(false)
+    playTurn(gm, 5, queue)
+    playTurn(gm, 1, queue)
+    expect(gm.isOver).toBe(true)
+    expect(GameManager.fromJSON(JSON.parse(JSON.stringify(gm.toJSON()))).scoreHistory).toEqual([
+      [0, 4, 4, 9],
+      [0, 2, 9, 10],
+    ])
+  })
+
+  it('has no history for a game saved before it was recorded', () => {
+    const { gm, queue } = game(['a', 'b'], 25)
+    playTurn(gm, 3, queue)
+    const { turnScores: _, ...old } = gm.toJSON()
+    expect(GameManager.fromJSON(old).scoreHistory).toBeNull()
+    expect(GameManager.fromJSON(gm.toJSON()).scoreHistory).toEqual([[0, 3], [0]])
+  })
+})

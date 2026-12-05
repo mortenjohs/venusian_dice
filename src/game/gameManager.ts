@@ -46,6 +46,8 @@ export interface SavedGame {
   dice: { locked: DieFace[]; free: DieFace[]; state: GameState }
   lastMove: Move | []
   lastTurn: TurnResult | null
+  /** Points of each turn, per player. Missing in games saved before it was recorded. */
+  turnScores?: number[][]
 }
 
 export const DEFAULT_TARGET_SCORE = 25
@@ -59,11 +61,14 @@ export class GameManager {
   private readonly players: Player[]
   /** Turns completed so far, by all players. */
   private turns = 0
+  /** Points banked in each turn, per player (0 for a bust or an empty turn). */
+  private turnScores: number[][]
   private finished = false
 
   constructor(players: readonly Player[], options: GameManagerOptions = {}) {
     if (players.length === 0) throw new Error('GameManager needs at least one player')
     this.players = [...players]
+    this.turnScores = this.players.map(() => [])
     this.currentPlayer = this.players[0]!
     this.game = new Game(options.numDice ?? 13, options.rng ?? Math.random)
     this.targetScore = options.targetScore ?? DEFAULT_TARGET_SCORE
@@ -80,6 +85,18 @@ export class GameManager {
   /** 1-based round number. */
   get round(): number {
     return Math.floor(this.turns / this.players.length) + 1
+  }
+
+  /**
+   * Each player's total after every round they've played, starting with 0
+   * before the first. Null for a game restored from a save without turn scores.
+   */
+  get scoreHistory(): number[][] | null {
+    if (this.turnScores.some((turns, i) => turns.reduce((a, b) => a + b, 0) !== this.players[i]!.score)) return null
+    return this.turnScores.map((turns) => {
+      let total = 0
+      return [0, ...turns.map((points) => (total += points))]
+    })
   }
 
   get isOver(): boolean {
@@ -101,6 +118,7 @@ export class GameManager {
       // As in Ruby, a pass always ends the turn, even with nothing kept (scoring 0).
       const result = this.turnResult()
       this.currentPlayer.addPoints(result.score)
+      this.turnScores[this.currentIndex]!.push(result.score)
       this.game.performMove(move)
       this.lastTurn = result
       this.nextPlayer()
@@ -144,6 +162,7 @@ export class GameManager {
       },
       lastMove: this.lastMove,
       lastTurn: this.lastTurn,
+      turnScores: this.turnScores.map((turns) => [...turns]),
     }
   }
 
@@ -164,6 +183,9 @@ export class GameManager {
     gm.game.state = saved.dice.state
     gm.lastMove = saved.lastMove
     gm.lastTurn = saved.lastTurn
+    if (Array.isArray(saved.turnScores) && saved.turnScores.length === players.length) {
+      gm.turnScores = saved.turnScores.map((turns) => (Array.isArray(turns) ? turns.filter((n) => typeof n === 'number') : []))
+    }
     gm.finished = gm.roundCompleteAndTargetReached()
     return gm
   }
