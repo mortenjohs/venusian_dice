@@ -132,8 +132,37 @@ describe('GameManager: score history', () => {
   it('has no history for a game saved before it was recorded', () => {
     const { gm, queue } = game(['a', 'b'], 25)
     playTurn(gm, 3, queue)
-    const { turnScores: _, ...old } = gm.toJSON()
+    const { turnLog: _, ...old } = gm.toJSON()
     expect(GameManager.fromJSON(old).scoreHistory).toBeNull()
     expect(GameManager.fromJSON(gm.toJSON()).scoreHistory).toEqual([[0, 3], [0]])
+  })
+})
+
+describe('GameManager: abductions', () => {
+  it('counts the Earthlings abducted, by kind and by player, but none in a bust', () => {
+    const queue: Face[] = []
+    const gm = new GameManager(players('a', 'b'), { targetScore: 25, rng: rolling(queue) })
+    // a: 3 cows, then 2 humans: 5 Earthlings.
+    queue.push('cow', 'cow', 'cow', ...Array(10).fill('deathray'))
+    gm.performMove('a', ROLL)
+    gm.performMove('a', keepMove('cow'))
+    queue.push('human', 'human', ...Array(8).fill('deathray'))
+    gm.performMove('a', ROLL)
+    gm.performMove('a', keepMove('human'))
+    gm.performMove('a', PASS)
+    // b: 6 tanks beat 4 death rays, so the 3 chickens kept don't count.
+    queue.push(...Array(6).fill('tanks'), ...Array(4).fill('deathray'), 'chicken', 'chicken', 'chicken')
+    gm.performMove('b', ROLL)
+    gm.performMove('b', keepMove('chicken'))
+    gm.performMove('b', PASS)
+    // a: only death rays, no Earthlings.
+    playTurn(gm, 0, queue)
+    expect(gm.lastTurn?.bust).toBe(false)
+    expect(gm.abductionsByPlayer).toEqual([
+      { cow: 3, human: 2, chicken: 0 },
+      { cow: 0, human: 0, chicken: 0 },
+    ])
+    expect(gm.abductionHistory).toEqual({ cow: [0, 3, 3], human: [0, 2, 2], chicken: [0, 0, 0] })
+    expect(GameManager.fromJSON(JSON.parse(JSON.stringify(gm.toJSON()))).abductionsByPlayer).toEqual(gm.abductionsByPlayer)
   })
 })

@@ -6,7 +6,7 @@
 // out so everyone gets the same number of turns. The highest score wins; a
 // tie is a shared win.
 
-import type { DieFace, Rng } from './dice'
+import { type DieFace, LIVESTOCK, type Livestock, type Rng } from './dice'
 import { Game, type GameState, type Move, NEXT } from './game'
 import { Player } from './player'
 
@@ -30,6 +30,14 @@ export interface TurnResult {
   bust: boolean
 }
 
+/** What a finished turn brought in, kept for the end-of-game charts. */
+export interface TurnSummary {
+  score: number
+  /** Earthlings abducted, by kind: those kept, unless the tanks won (then none). */
+  abducted: Record<Livestock, number>
+  bust: boolean
+}
+
 export interface GameManagerOptions {
   numDice?: number
   rng?: Rng
@@ -46,8 +54,8 @@ export interface SavedGame {
   dice: { locked: DieFace[]; free: DieFace[]; state: GameState }
   lastMove: Move | []
   lastTurn: TurnResult | null
-  /** Points of each turn, per player. Missing in games saved before it was recorded. */
-  turnScores?: number[][]
+  /** Every finished turn, per player. Missing in games saved before it was recorded. */
+  turnLog?: TurnSummary[][]
 }
 
 export const DEFAULT_TARGET_SCORE = 25
@@ -61,14 +69,14 @@ export class GameManager {
   private readonly players: Player[]
   /** Turns completed so far, by all players. */
   private turns = 0
-  /** Points banked in each turn, per player (0 for a bust or an empty turn). */
-  private turnScores: number[][]
+  /** Every finished turn, per player. */
+  private turnLog: TurnSummary[][]
   private finished = false
 
   constructor(players: readonly Player[], options: GameManagerOptions = {}) {
     if (players.length === 0) throw new Error('GameManager needs at least one player')
     this.players = [...players]
-    this.turnScores = this.players.map(() => [])
+    this.turnLog = this.players.map(() => [])
     this.currentPlayer = this.players[0]!
     this.game = new Game(options.numDice ?? 13, options.rng ?? Math.random)
     this.targetScore = options.targetScore ?? DEFAULT_TARGET_SCORE
@@ -92,11 +100,45 @@ export class GameManager {
    * before the first. Null for a game restored from a save without turn scores.
    */
   get scoreHistory(): number[][] | null {
-    if (this.turnScores.some((turns, i) => turns.reduce((a, b) => a + b, 0) !== this.players[i]!.score)) return null
-    return this.turnScores.map((turns) => {
+    if (!this.hasTurnLog()) return null
+    return this.turnLog.map((turns) => {
       let total = 0
-      return [0, ...turns.map((points) => (total += points))]
+      return [0, ...turns.map((t) => (total += t.score))]
     })
+  }
+
+  /**
+   * Earthlings abducted by all players together, by kind: the total after
+   * every round, starting with 0. Null like scoreHistory.
+   */
+  get abductionHistory(): Record<Livestock, number[]> | null {
+    if (!this.hasTurnLog()) return null
+    const rounds = Math.max(...this.turnLog.map((turns) => turns.length))
+    const history = {} as Record<Livestock, number[]>
+    for (const kind of LIVESTOCK) {
+      let total = 0
+      history[kind] = [0]
+      for (let r = 0; r < rounds; r++) {
+        for (const turns of this.turnLog) total += turns[r]?.abducted[kind] ?? 0
+        history[kind].push(total)
+      }
+    }
+    return history
+  }
+
+  /** Earthlings each player abducted in the whole game, by kind. Null like scoreHistory. */
+  get abductionsByPlayer(): Record<Livestock, number>[] | null {
+    if (!this.hasTurnLog()) return null
+    return this.turnLog.map((turns) => {
+      const totals = { cow: 0, human: 0, chicken: 0 }
+      for (const t of turns) for (const kind of LIVESTOCK) totals[kind] += t.abducted[kind]
+      return totals
+    })
+  }
+
+  /** False for a game restored from a save without its turns (they no longer add up to the scores). */
+  private hasTurnLog(): boolean {
+    return this.turnLog.every((turns, i) => turns.reduce((sum, t) => sum + t.score, 0) === this.players[i]!.score)
   }
 
   get isOver(): boolean {
@@ -118,7 +160,9 @@ export class GameManager {
       // As in Ruby, a pass always ends the turn, even with nothing kept (scoring 0).
       const result = this.turnResult()
       this.currentPlayer.addPoints(result.score)
-      this.turnScores[this.currentIndex]!.push(result.score)
+      const abducted = { cow: 0, human: 0, chicken: 0 }
+      if (!result.bust) for (const face of result.locked) if (face in abducted) abducted[face as Livestock]++
+      this.turnLog[this.currentIndex]!.push({ score: result.score, abducted, bust: result.bust })
       this.game.performMove(move)
       this.lastTurn = result
       this.nextPlayer()
@@ -162,7 +206,7 @@ export class GameManager {
       },
       lastMove: this.lastMove,
       lastTurn: this.lastTurn,
-      turnScores: this.turnScores.map((turns) => [...turns]),
+      turnLog: this.turnLog.map((turns) => turns.map((t) => ({ ...t, abducted: { ...t.abducted } }))),
     }
   }
 
@@ -183,8 +227,8 @@ export class GameManager {
     gm.game.state = saved.dice.state
     gm.lastMove = saved.lastMove
     gm.lastTurn = saved.lastTurn
-    if (Array.isArray(saved.turnScores) && saved.turnScores.length === players.length) {
-      gm.turnScores = saved.turnScores.map((turns) => (Array.isArray(turns) ? turns.filter((n) => typeof n === 'number') : []))
+    if (Array.isArray(saved.turnLog) && saved.turnLog.length === players.length && saved.turnLog.every(Array.isArray)) {
+      gm.turnLog = saved.turnLog.map((turns) => turns.map((t) => ({ ...t, abducted: { ...t.abducted } })))
     }
     gm.finished = gm.roundCompleteAndTargetReached()
     return gm

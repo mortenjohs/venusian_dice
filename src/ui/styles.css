@@ -388,35 +388,39 @@ body.no-motion #dlg-results .trophy { animation: none; }
 #results-ranking li::before { content: counter(rank) "."; color: var(--muted); min-width: 1.3rem; text-align: right; }
 #results-ranking li strong { margin-left: auto; font-variant-numeric: tabular-nums; }
 #results-ranking li.winner { background: rgb(255 210 74 / 0.12); color: var(--gold); font-weight: 700; }
-#results-details { text-align: left; margin-top: 0.5rem; color: var(--muted); font-size: 0.9rem; }
-#results-details summary { cursor: pointer; }
-.table-wrap { overflow-x: auto; margin-top: 0.5rem; }
-#results-table { border-collapse: collapse; font-variant-numeric: tabular-nums; color: var(--text); }
-#results-table th, #results-table td { padding: 0.2rem 0.5rem; text-align: right; border-bottom: 1px solid var(--line); }
-#results-table th[scope="row"] { text-align: left; }
-#results-table td:last-child { font-weight: 700; }
-
 #confetti {
   position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none;
   margin: 0; padding: 0; border: 0; background: transparent; pointer-events: none; overflow: visible;
 }
 
+#results-charts { display: grid; gap: 1.4rem; margin-top: 0.4rem; }
 .chart { margin: 0; text-align: left; }
+.chart figcaption { font-weight: 700; color: var(--text); margin-bottom: 0.4rem; }
+.die-icon { width: 18px; height: 18px; border-radius: 4px; background: #000; }
+.small-multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 0.6rem; }
+.small-chart { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.45rem 0.3rem 0.35rem; text-align: center; }
+.small-title { font-weight: 700; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.small-total { font-size: 0.75rem; color: var(--muted); }
+.bar-chart { display: block; width: 100%; max-width: 120px; height: auto; margin: 0.2rem auto; overflow: visible; }
+.bar-legend { justify-content: center; margin: 0.6rem 0 0; }
+.bar-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.bar-chart .baseline { stroke: var(--muted); stroke-width: 1; }
+.bar-chart .bar-value { fill: var(--text); font-size: 10px; font-weight: 600; text-anchor: middle; }
 .chart-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; padding: 0; margin: 0 0 0.3rem; font-size: 0.85rem; color: var(--text); }
 .chart-legend li { display: flex; align-items: center; gap: 0.35rem; }
 .chart .plot { position: relative; }
-.score-chart { display: block; width: 100%; height: auto; overflow: visible; }
-.score-chart .grid line { stroke: var(--line); stroke-width: 1; }
-.score-chart .grid line.baseline { stroke: var(--muted); }
-.score-chart .tick { fill: var(--muted); font-size: 11px; }
-.score-chart .tick.y { text-anchor: end; dominant-baseline: middle; }
-.score-chart .tick.x { text-anchor: middle; }
-.score-chart .axis-title { fill: var(--muted); font-size: 11px; text-anchor: middle; }
-.score-chart .target { stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; }
-.score-chart .target-label { fill: var(--gold); font-size: 11px; font-weight: 600; }
-.score-chart .end-label { fill: var(--text); font-size: 12px; font-weight: 600; dominant-baseline: middle; }
-.score-chart .crosshair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
-.score-chart .hit { fill: transparent; }
+.line-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.line-chart .grid line { stroke: var(--line); stroke-width: 1; }
+.line-chart .grid line.baseline { stroke: var(--muted); }
+.line-chart .tick { fill: var(--muted); font-size: 11px; }
+.line-chart .tick.y { text-anchor: end; dominant-baseline: middle; }
+.line-chart .tick.x { text-anchor: middle; }
+.line-chart .axis-title { fill: var(--muted); font-size: 11px; text-anchor: middle; }
+.line-chart .target { stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; }
+.line-chart .target-label { fill: var(--gold); font-size: 11px; font-weight: 600; }
+.line-chart .end-label { fill: var(--text); font-size: 12px; font-weight: 600; dominant-baseline: middle; }
+.line-chart .crosshair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.line-chart .hit { fill: transparent; }
 .chart-tip {
   position: absolute; top: 0; transform: translateX(12px); pointer-events: none;
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.6rem;

@@ -1,32 +1,60 @@
-// The end-of-game popup: who won, the final ranking, and a line chart of each
-// player's score round by round, with the target as a dotted line.
+// The end-of-game popup: who won, the final ranking, and three charts: each
+// player's score round by round (target dotted), the Earthlings abducted by
+// all players round by round, one line per kind, and a small bar chart per
+// player of what they abducted.
 
+import { LIVESTOCK, type Livestock } from '../game/dice'
 import type { GameManager } from '../game/gameManager'
 import { $ } from './render'
 import type { Seat } from './settings'
+import type { Theme } from './theme'
+
+type Marker = 'circle' | 'square' | 'triangle' | 'diamond' | 'down' | 'cross'
+
+interface SeriesStyle {
+  color: string
+  dash: string
+  marker: Marker
+}
 
 /**
- * Series colours, by seat (a colour follows the player, never their rank).
+ * Player colours, by seat (a colour follows the player, never their rank).
  * The first three stay apart for every kind of colour vision on the dark panel;
  * from the fourth on, lines are also dashed. Every line also has its own marker
  * shape and its name at its end, so colour is never the only cue.
  */
-const SERIES = [
+const PLAYER_STYLES: readonly SeriesStyle[] = [
   { color: '#338ced', dash: '', marker: 'circle' },
   { color: '#e76624', dash: '', marker: 'square' },
   { color: '#00a888', dash: '', marker: 'triangle' },
   { color: '#d28e05', dash: '7 4', marker: 'diamond' },
   { color: '#e24d8b', dash: '2 4', marker: 'down' },
   { color: '#9887ef', dash: '9 3 2 3', marker: 'cross' },
-] as const
+]
 
-type Marker = (typeof SERIES)[number]['marker']
+/**
+ * Earthling colours, after the standard dice (white cow, blue human, yellow
+ * chicken); the three stay apart for every kind of colour vision. Their die
+ * pictures label the lines and bars too.
+ */
+const LIVESTOCK_STYLES: Readonly<Record<Livestock, SeriesStyle>> = {
+  cow: { color: '#aab3c8', dash: '', marker: 'square' },
+  human: { color: '#338ced', dash: '', marker: 'circle' },
+  chicken: { color: '#d28e05', dash: '', marker: 'triangle' },
+}
 
 const SVG = 'http://www.w3.org/2000/svg'
 
 function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, text?: string): SVGElementTagNameMap[K] {
   const node = document.createElementNS(SVG, tag)
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v))
+  if (text !== undefined) node.textContent = text
+  return node
+}
+
+function html<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag)
+  if (className) node.className = className
   if (text !== undefined) node.textContent = text
   return node
 }
@@ -55,11 +83,17 @@ function markerShape(marker: Marker, x: number, y: number, color: string): SVGEl
   }
 }
 
-function legendSwatch(i: number): SVGSVGElement {
-  const s = SERIES[i % SERIES.length]!
+function swatch(style: SeriesStyle): SVGSVGElement {
   const icon = svg('svg', { width: 26, height: 12, viewBox: '0 0 26 12', 'aria-hidden': 'true' })
-  icon.append(svg('line', { x1: 1, y1: 6, x2: 25, y2: 6, stroke: s.color, 'stroke-width': 2, 'stroke-dasharray': s.dash }), markerShape(s.marker, 13, 6, s.color))
+  icon.append(
+    svg('line', { x1: 1, y1: 6, x2: 25, y2: 6, stroke: style.color, 'stroke-width': 2, 'stroke-dasharray': style.dash }),
+    markerShape(style.marker, 13, 6, style.color),
+  )
   return icon
+}
+
+function dieIcon(src: string, alt = ''): HTMLImageElement {
+  return Object.assign(html('img', 'die-icon'), { src, alt, draggable: false })
 }
 
 /** Pushes label positions apart so no two are closer than `gap`, staying within [min, max]. */
@@ -78,25 +112,39 @@ function spread(ys: number[], gap: number, min: number, max: number): number[] {
   return out
 }
 
+/** A round number of steps for an axis up to `max`, about five of them. */
 function niceStep(max: number): number {
-  return max <= 30 ? 5 : max <= 60 ? 10 : 20
+  for (const step of [1, 2, 5, 10, 20, 25, 50, 100]) if (max / step <= 6) return step
+  return 200
 }
 
-/** The score chart: rounds across, total score up, a dotted line at the target. */
-export function scoreChart(history: number[][], names: readonly string[], target: number): HTMLElement {
-  // Drawn at about the size it is shown, so its text stays readable on a phone.
-  const W = Math.round(Math.min(576, Math.max(280, window.innerWidth - 72)))
-  const H = W < 420 ? 220 : 250
-  const m = { left: 34, right: 78, top: 12, bottom: 34 }
-  const rounds = Math.max(...history.map((h) => h.length - 1), 1)
-  const best = Math.max(...history.flat(), 0)
-  const step = niceStep(Math.max(best, target))
-  const yMax = Math.ceil(Math.max(best, Number.isFinite(target) ? target : 0, step) / step) * step
+/** Chart width in the viewBox: about the size it is shown, so its text stays readable on a phone. */
+const chartWidth = () => Math.round(Math.min(576, Math.max(280, window.innerWidth - 72)))
+
+interface Line {
+  name: string
+  /** The value at the start (round 0) and after every round. */
+  values: number[]
+  style: SeriesStyle
+  /** A die picture shown with the name, in the legend and the hover box. */
+  icon?: string
+}
+
+/** A line chart: rounds across, a total up; optionally a dotted line at a target. */
+function lineChart(lines: readonly Line[], options: { title: string; height: number; target?: number }): HTMLElement {
+  const W = chartWidth()
+  const H = W < 420 ? options.height - 30 : options.height
+  const m = { left: 34, right: 84, top: 12, bottom: 34 }
+  const rounds = Math.max(...lines.map((l) => l.values.length - 1), 1)
+  const target = options.target !== undefined && Number.isFinite(options.target) ? options.target : null
+  const top = Math.max(...lines.flatMap((l) => l.values), target ?? 0, 1)
+  const step = niceStep(top)
+  const yMax = Math.ceil(top / step) * step
   const x = (r: number) => m.left + (r / rounds) * (W - m.left - m.right)
   const y = (v: number) => H - m.bottom - (v / yMax) * (H - m.top - m.bottom)
 
-  const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'score-chart', role: 'img' })
-  chart.append(svg('title', {}, `Scores by round. ${names.map((n, i) => `${n}: ${history[i]!.at(-1)}`).join(', ')}.`))
+  const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'line-chart', role: 'img' })
+  chart.append(svg('title', {}, `${options.title}. ${lines.map((l) => `${l.name}: ${l.values.at(-1)}`).join(', ')}.`))
 
   // Grid and axes, kept quiet.
   const grid = svg('g', { class: 'grid' })
@@ -104,12 +152,12 @@ export function scoreChart(history: number[][], names: readonly string[], target
     grid.append(svg('line', { x1: m.left, x2: W - m.right, y1: y(v), y2: y(v), class: v === 0 ? 'baseline' : '' }))
     grid.append(svg('text', { x: m.left - 8, y: y(v), class: 'tick y' }, String(v)))
   }
-  const every = rounds <= 12 ? 1 : Math.ceil(rounds / 12)
+  const every = Math.ceil(rounds / (W < 420 ? 6 : 12))
   for (let r = 0; r <= rounds; r += every) grid.append(svg('text', { x: x(r), y: H - m.bottom + 16, class: 'tick x' }, String(r)))
   grid.append(svg('text', { x: (m.left + W - m.right) / 2, y: H - 2, class: 'axis-title' }, 'Round'))
   chart.append(grid)
 
-  if (Number.isFinite(target) && target <= yMax) {
+  if (target !== null) {
     chart.append(
       svg('line', { x1: m.left, x2: W - m.right, y1: y(target), y2: y(target), class: 'target' }),
       svg('text', { x: m.left + 4, y: y(target) - 6, class: 'target-label' }, `Target ${target}`),
@@ -117,34 +165,29 @@ export function scoreChart(history: number[][], names: readonly string[], target
   }
 
   // Lines, then markers on top, then the names at the line ends.
-  history.forEach((h, i) => {
-    const s = SERIES[i % SERIES.length]!
-    const d = h.map((v, r) => `${r === 0 ? 'M' : 'L'}${x(r).toFixed(1)},${y(v).toFixed(1)}`).join('')
-    chart.append(svg('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': s.dash }))
-  })
-  history.forEach((h, i) => {
-    const s = SERIES[i % SERIES.length]!
+  for (const { values, style } of lines) {
+    const d = values.map((v, r) => `${r === 0 ? 'M' : 'L'}${x(r).toFixed(1)},${y(v).toFixed(1)}`).join('')
+    chart.append(
+      svg('path', { d, fill: 'none', stroke: style.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': style.dash }),
+    )
+  }
+  for (const { values, style } of lines) {
     const g = svg('g')
-    h.forEach((v, r) => {
-      if (r > 0) g.append(markerShape(s.marker, x(r), y(v), s.color))
-    })
+    values.forEach((v, r) => r > 0 && g.append(markerShape(style.marker, x(r), y(v), style.color)))
     chart.append(g)
-  })
+  }
   const labelYs = spread(
-    history.map((h) => y(h.at(-1)!)),
+    lines.map((l) => y(l.values.at(-1)!)),
     14,
     m.top + 4,
     H - m.bottom,
   )
-  history.forEach((h, i) => {
-    chart.append(svg('text', { x: x(h.length - 1) + 9, y: labelYs[i]!, class: 'end-label' }, `${names[i]} ${h.at(-1)}`))
-  })
+  lines.forEach((l, i) => chart.append(svg('text', { x: x(l.values.length - 1) + 9, y: labelYs[i]!, class: 'end-label' }, `${l.name} ${l.values.at(-1)}`)))
 
-  // Hover: a crosshair and the scores of the round under the pointer.
+  // Hover: a crosshair and the values of the round under the pointer, highest first.
   const cross = svg('line', { y1: m.top, y2: H - m.bottom, class: 'crosshair', visibility: 'hidden' })
   chart.append(cross)
-  const tip = document.createElement('div')
-  tip.className = 'chart-tip'
+  const tip = html('div', 'chart-tip')
   tip.hidden = true
   const band = (W - m.left - m.right) / rounds
   for (let r = 0; r <= rounds; r++) {
@@ -153,22 +196,15 @@ export function scoreChart(history: number[][], names: readonly string[], target
       cross.setAttribute('x1', String(x(r)))
       cross.setAttribute('x2', String(x(r)))
       cross.setAttribute('visibility', 'visible')
-      const rows = history
-        .map((h, i) => ({ i, v: h[Math.min(r, h.length - 1)]! }))
+      const rows = lines
+        .map((l) => ({ l, v: l.values[Math.min(r, l.values.length - 1)]! }))
         .sort((a, b) => b.v - a.v)
-        .map(({ i, v }) => {
-          const row = document.createElement('div')
-          const name = document.createElement('span')
-          name.textContent = names[i]!
-          const value = document.createElement('strong')
-          value.textContent = String(v)
-          row.append(legendSwatch(i), name, value)
+        .map(({ l, v }) => {
+          const row = html('div')
+          row.append(swatch(l.style), html('span', '', l.name), html('strong', '', String(v)))
           return row
         })
-      const head = document.createElement('div')
-      head.className = 'tip-head'
-      head.textContent = r === 0 ? 'Start' : `After round ${r}`
-      tip.replaceChildren(head, ...rows)
+      tip.replaceChildren(html('div', 'tip-head', r === 0 ? 'Start' : `After round ${r}`), ...rows)
       tip.hidden = false
       tip.style.left = `${(x(r) / W) * 100}%`
       tip.classList.toggle('flip', x(r) > W / 2)
@@ -180,71 +216,116 @@ export function scoreChart(history: number[][], names: readonly string[], target
     tip.hidden = true
   })
 
-  const legend = document.createElement('ul')
-  legend.className = 'chart-legend'
+  const legend = html('ul', 'chart-legend')
   legend.append(
-    ...names.map((n, i) => {
-      const li = document.createElement('li')
-      li.append(legendSwatch(i), n)
+    ...lines.map((l) => {
+      const li = html('li')
+      li.append(swatch(l.style))
+      if (l.icon) li.append(dieIcon(l.icon))
+      li.append(l.name)
       return li
     }),
   )
-
-  const figure = document.createElement('figure')
-  figure.className = 'chart'
-  const plot = document.createElement('div')
-  plot.className = 'plot'
+  const plot = html('div', 'plot')
   plot.append(chart, tip)
-  figure.append(legend, plot)
-  return figure
+  return figure(options.title, legend, plot)
 }
 
-/** The same numbers as a table: one row per player, one column per round. */
-function scoreTable(history: number[][], names: readonly string[]): HTMLTableElement {
-  const rounds = Math.max(...history.map((h) => h.length - 1))
-  const table = document.createElement('table')
-  const head = table.createTHead().insertRow()
-  head.append(Object.assign(document.createElement('th'), { textContent: 'Player' }))
-  for (let r = 1; r <= rounds; r++) head.append(Object.assign(document.createElement('th'), { textContent: String(r), scope: 'col' }))
-  const body = table.createTBody()
-  history.forEach((h, i) => {
-    const row = body.insertRow()
-    row.append(Object.assign(document.createElement('th'), { textContent: names[i]!, scope: 'row' }))
-    for (let r = 1; r <= rounds; r++) row.insertCell().textContent = h[r] === undefined ? '' : String(h[r])
+function figure(title: string, ...content: Node[]): HTMLElement {
+  const fig = html('figure', 'chart')
+  fig.append(html('figcaption', '', title), ...content)
+  return fig
+}
+
+/**
+ * A small bar chart per player, side by side: how many of each kind of
+ * Earthling they abducted. All share one scale, so the bars compare across players.
+ */
+function abductionBars(byPlayer: readonly Record<Livestock, number>[], names: readonly string[], theme: Theme): HTMLElement {
+  const top = Math.max(1, ...byPlayer.flatMap((counts) => LIVESTOCK.map((kind) => counts[kind])))
+  const W = 96
+  const H = 92
+  const m = { top: 16, bottom: 4, side: 6 }
+  const gap = 2
+  const barW = (W - 2 * m.side - gap * (LIVESTOCK.length - 1)) / LIVESTOCK.length
+  const plotH = H - m.top - m.bottom
+  const baseline = H - m.bottom
+
+  const row = html('div', 'small-multiples')
+  byPlayer.forEach((counts, i) => {
+    const total = LIVESTOCK.reduce((sum, kind) => sum + counts[kind], 0)
+    const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'bar-chart', role: 'img' })
+    chart.append(
+      svg('title', {}, `${names[i]}: ${LIVESTOCK.map((kind) => `${counts[kind]} ${theme.faces[kind].many.toLowerCase()}`).join(', ')}.`),
+      svg('line', { x1: m.side - 2, x2: W - m.side + 2, y1: baseline + 0.5, y2: baseline + 0.5, class: 'baseline' }),
+    )
+    LIVESTOCK.forEach((kind, k) => {
+      const v = counts[kind]
+      const x = m.side + k * (barW + gap)
+      const h = (v / top) * plotH
+      if (h > 0) {
+        // Rounded at the top only; the bar stands on the baseline.
+        const r = Math.min(4, h, barW / 2)
+        const d = `M${x},${baseline}V${baseline - h + r}Q${x},${baseline - h} ${x + r},${baseline - h}H${x + barW - r}Q${x + barW},${baseline - h} ${x + barW},${baseline - h + r}V${baseline}Z`
+        const bar = svg('path', { d, fill: LIVESTOCK_STYLES[kind].color })
+        bar.append(svg('title', {}, `${names[i]}: ${v} ${(v === 1 ? theme.faces[kind].one : theme.faces[kind].many).toLowerCase()}`))
+        chart.append(bar)
+      }
+      chart.append(svg('text', { x: x + barW / 2, y: baseline - h - 4, class: 'bar-value' }, String(v)))
+    })
+    const cell = html('div', 'small-chart')
+    cell.append(html('div', 'small-title', names[i]), chart, html('div', 'small-total', `${total} in all`))
+    row.append(cell)
   })
-  return table
+  // One legend for all the charts: the bars come in this order in each.
+  const legend = html('ul', 'chart-legend bar-legend')
+  legend.append(
+    ...LIVESTOCK.map((kind) => {
+      const li = html('li')
+      const key = html('span', 'bar-key')
+      key.style.background = LIVESTOCK_STYLES[kind].color
+      li.append(key, theme.faces[kind].many)
+      return li
+    }),
+  )
+  return figure('Earthlings abducted, by player', row, legend)
 }
 
 /** Fills in the results dialog for a finished game. */
-export function renderResults(gm: GameManager, seats: readonly Seat[]): void {
+export function renderResults(gm: GameManager, seats: readonly Seat[], theme: Theme): void {
   const winners = gm.winners
   const best = winners[0]?.score ?? 0
   const names = seats.map((s) => s.name)
+  const rounds = gm.round - 1
   $('results-title').textContent =
     winners.length === 1 ? `${winners[0]!.name} wins!` : `${winners.map((w) => w.name).join(' & ')} share the win!`
-  $('results-sub').textContent = `With ${best} points, after ${gm.round - 1} round${gm.round - 1 === 1 ? '' : 's'}.`
+  $('results-sub').textContent = `With ${best} points, after ${rounds} round${rounds === 1 ? '' : 's'}.`
 
   const ranking = gm.allPlayers
     .map((p, i) => ({ p, i }))
     .sort((a, b) => b.p.score - a.p.score)
     .map(({ p, i }) => {
-      const li = document.createElement('li')
-      if (p.score === best) li.className = 'winner'
-      const name = document.createElement('span')
-      name.textContent = names[i]!
-      const score = document.createElement('strong')
-      score.textContent = String(p.score)
-      li.append(name, score)
+      const li = html('li', p.score === best ? 'winner' : '')
+      li.append(html('span', '', names[i]), html('strong', '', String(p.score)))
       return li
     })
   $('results-ranking').replaceChildren(...ranking)
 
-  const history = gm.scoreHistory
-  const chart = $('results-chart')
-  const details = $('results-details')
-  chart.hidden = details.hidden = history === null
-  if (history) {
-    chart.replaceChildren(scoreChart(history, names, gm.targetScore))
-    $('results-table').replaceWith(Object.assign(scoreTable(history, names), { id: 'results-table' }))
-  }
+  const charts = $('results-charts')
+  const scores = gm.scoreHistory
+  const abductions = gm.abductionHistory
+  const byPlayer = gm.abductionsByPlayer
+  charts.hidden = !scores || !abductions || !byPlayer
+  if (!scores || !abductions || !byPlayer) return
+  charts.replaceChildren(
+    lineChart(
+      scores.map((values, i) => ({ name: names[i]!, values, style: PLAYER_STYLES[i % PLAYER_STYLES.length]! })),
+      { title: 'Score by round', height: 240, target: gm.targetScore },
+    ),
+    lineChart(
+      LIVESTOCK.map((kind) => ({ name: theme.faces[kind].many, values: abductions[kind], style: LIVESTOCK_STYLES[kind], icon: theme.image[kind] })),
+      { title: 'Earthlings abducted by all players', height: 200 },
+    ),
+    abductionBars(byPlayer, names, theme),
+  )
 }

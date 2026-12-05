@@ -239,9 +239,12 @@ const CONFETTI_COLORS = {
 } as const
 
 function showResults(withConfetti: boolean): void {
-  renderResults(gm, setup.seats)
+  renderResults(gm, setup.seats, currentTheme())
   resultsDialog.returnValue = ''
   if (!resultsDialog.open) resultsDialog.showModal()
+  // Play again has the focus (Enter starts a new game), but the popup starts at the top.
+  $('btn-results-again').focus({ preventScroll: true })
+  resultsDialog.scrollTop = 0
   if (withConfetti && motionOn()) confetti(confettiCanvas, CONFETTI_COLORS[resolveTheme(options.theme)])
 }
 
