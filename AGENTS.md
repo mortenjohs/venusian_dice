@@ -4,40 +4,39 @@ Guidance for AI coding agents (Claude Code, Gemini CLI, Codex, Cursor, Copilot, 
 
 ## Overview
 
-A dice game in Ruby (2013-era code) where a human plays an AI in a browser. A Sinatra web service serves a single-page jQuery front end (`public/game.html`) and keeps one game per browser session. There is no test suite, no linter and no build step for development.
+A dice game where a human plays a Monte Carlo AI in the browser. It is a TypeScript port of a 2013 Ruby/Sinatra app, which is kept in `legacy/`. The port runs entirely client-side (no server) and is deployed to GitHub Pages as a static site.
+
+The port is deliberately **exact**: same rules, same move ordering, same UI text and behaviour (including the Christmas labels, the manual **Next** button for AI moves, and no end-of-game). Behaviour changes are planned as separate follow-ups; don't mix them into port fixes.
 
 ## Commands
 
 ```sh
-bundle install          # only dependency is sinatra (pinned in Gemfile.lock: sinatra 1.4.4, rack 1.5.2)
-ruby webservice.rb      # serves on 0.0.0.0:7654; open http://localhost:7654/game.html
-ruby gametester1.rb     # offline benchmark: Monte Carlo vs random play (see caveats below)
+npm install
+npm run dev          # Vite dev server
+npm test             # Vitest; includes the Ruby parity replay (~15 s)
+npx vitest run tests/game.test.ts -t "scores 0"   # one file / one test
+npm run typecheck
+npm run build        # type-check + build to dist/
+npm run bench -- 6 20   # MontyPlayer vs RandomPlayer, depths 2..2^6, 20 games each
+npm run fixtures     # regenerate tests/fixtures/ruby-trace.json from the Ruby code (needs Ruby)
 ```
 
-Run every script from the repo root: files load each other with `require "./file.rb"` relative paths.
-
-`webservice.rb` adds the local `gems/` directory (git-ignored, vendored for the packaged apps) to the gem path, so it can run without installed gems.
+Pushing to `master` runs `.github/workflows/deploy.yml`: test, build, deploy `dist/` to GitHub Pages. `vite.config.ts` uses `base: './'` so the build works under the Pages sub-path.
 
 ## Architecture
 
-Layers, bottom to top:
+- **`src/game/`**: pure rules, no DOM. Randomness is always an injected `Rng` (`() => number` in [0, 1)), so tests can script rolls.
+  - `Game` is one player's turn, a state machine (`can_roll` → `keep` → `can_roll` …). Tanks lock automatically after each roll. Each livestock type (`cow`, `human`, `chicken`) can be kept once per turn; `deathray` (two of six faces) repeatedly. Score is 0 if tanks outnumber deathrays, else 1 per livestock die +3 if all three types are kept. `pass` resets the same `Game` for the next player.
+  - Moves are tuples: `['roll', null]`, `['pass', null]`, `['keep', face]`, and `['next', null]` (GameManager only). `Game.validMoves()` is the source of truth, and its **order matters** (it matches Ruby: pass first, then keeps in order of first appearance among free dice). `performMove` ignores invalid moves.
+  - `GameManager` rotates players, banks the turn score on `pass`, and builds `GameView`: the same JSON shape the Ruby web service returned, which the UI renders. A player not on turn only gets `['next', null]`.
+- **`src/ai/`**: `MontyPlayer` scores each valid move by the mean of `depth` random playouts and never passes on 0 while free dice remain. `RandomPlayer` is the baseline. `worker.ts` runs `MontyPlayer` in a Web Worker for the page.
+- **`src/ui/main.ts`** + **`index.html`**: replaces both `legacy/public/game.html` and the Sinatra routes. It holds the `GameManager` in memory, so a reload loses the game (the Ruby version kept it in the session). Static assets are in `public/` (`public/gfx/` die images).
 
-- **`Dice`** (`dice.rb`): one six-sided die. Faces: `:cow`, `:human`, `:chicken` (livestock), `:tanks`, and `:deathray` (on two faces).
-- **`Game`** (`game.rb`): one player's turn, as a state machine (`:can_roll` → `:keep` → `:can_roll` …, or `:passed`). Holds `@free_dice` and `@locked_dice`. Tanks are locked automatically after every roll. Each livestock type can be kept only once per turn; deathrays can be kept repeatedly. The score is 0 if tanks outnumber deathrays; otherwise it is 1 per livestock die, plus 3 when all three livestock types are kept. `pass` resets the dice for the next player, so a single `Game` instance is reused across turns.
-- **Moves** are 2-element arrays everywhere: `[:roll, nil]`, `[:pass, nil]`, `[:keep, :cow]`, and `[:next, nil]` (GameManager only). `Game#valid_moves` is the source of truth. `perform_move` silently rejects anything not in that list.
-- **`GameManager`** (`gamemanager.rb`): multiplayer wrapper. It holds a hash of `Player`s keyed by id, rotates turns, adds `current_turn_score` to the current player on `:pass`, and builds the JSON-able `state(player_id)` hash the front end renders. A player who isn't on turn only gets `[[:next, nil]]` as a valid move.
-- **`Player`** (`player.rb`): id, cumulative score, and an optional `ai` object that responds to `next_move(game)`.
-- **AI**: `MontyPlayer` (`monty_player.rb`) runs a Monte Carlo search. For each valid move it plays `depth` random playouts on `game.copy_game_state` and picks the highest mean score. It never passes with a zero score while free dice remain. `Game` also has its own copy of this logic (`calculate_valid_moves_scores` / `calculate_best_move` / `random_move`), which `gametester1.rb` uses.
-- **Web layer** (`webservice.rb`): GET endpoints `/new_game`, `/state`, `/roll`, `/pass`, `/keep/:type` and `/next`, each returning `GameManager#state("Player")` as JSON. `/next` asks the current player's AI for one move, and the front end polls it while the AI is on turn. The AI strength is `2**AI_DIFFICULTY` playouts per move. The `GameManager` object lives in the Sinatra session (`session[:gamemanager]`), so every route except `/new_game` fails until a game has been created.
+## Tests
 
-## Known quirks
+- `tests/parity.test.ts` replays games recorded from the Ruby `GameManager` (`legacy/export_fixtures.rb`), feeding the recorded dice rolls into the TS port and comparing every `GameView`. Any change to rules or move ordering shows up here. If a behaviour change is intended, the fixture no longer applies to that behaviour: update or narrow the test deliberately, don't regenerate from Ruby to make it pass.
+- `tests/game.test.ts` covers the rules directly and checks `MontyPlayer` move scores against values from the Ruby AI, within Monte Carlo tolerance.
 
-- `random_player.rb` references `current_turn_score` and `@free_dice`, which don't exist on that class, so it is broken. Use `Game#random_move` instead.
-- `gametester1.rb` requires `"./Game.rb"` (wrong case; fails on case-sensitive filesystems) and calls `Player.new` without the required `id` argument.
+## Legacy (`legacy/`)
 
-## Packaging
-
-The built outputs are git-ignored.
-
-- macOS: `MartianDice.platypus` (Platypus app bundle). Its `BundledFiles` use absolute paths under the old `~/Dropbox/...` location.
-- Windows: `windows-exe-creator.bat` uses `ocra` to produce `MartianDice.exe`.
+The original Ruby code, kept for reference and for regenerating fixtures. Run Ruby files from inside `legacy/` (they `require "./file.rb"`): `cd legacy && ruby webservice.rb` serves on port 7654. Its packaging (Platypus for macOS, Ocra for Windows) and old builds (`legacy/dist/`, git-ignored) are obsolete now that the game is a web page. Known Ruby bugs: `random_player.rb` is broken, and `gametester1.rb` requires `./Game.rb` (wrong case) and calls `Player.new` without an id.
