@@ -8,7 +8,7 @@ import { count, type Move, PASS, ROLL, keepMove } from '../game/game'
 import { GameManager } from '../game/gameManager'
 import { Player } from '../game/player'
 import { isFace } from '../game/dice'
-import { captureDice, flyMovedDice, hideDiceInFlight } from './animate'
+import { captureDice, flyMovedDice, hideDiceInFlight, setDiceMotion } from './animate'
 import { $, render, renderRules, renderStatusOnly, type ViewModel } from './render'
 import {
   AI_DELAY,
@@ -27,13 +27,32 @@ import {
   saveSetup,
   type Seat,
   type SeatKind,
+  resolveTheme,
   type Setup,
+  type ThemeSetting,
 } from './settings'
-import { countOf, isThemeId, THEMES } from './theme'
+import { Sky } from './sky'
+import { countOf, isThemeId, type Theme, THEMES } from './theme'
 
 const LOG_LIMIT = 60
 
 let options: Options = loadOptions()
+
+const currentTheme = (): Theme => THEMES[resolveTheme(options.theme)]
+
+// --- Motion and the night sky ---------------------------------------------------
+
+const deviceReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const sky = new Sky($<HTMLCanvasElement>('sky'))
+
+/** Animations run only if the option is on and the device doesn't ask for reduced motion. */
+function applyMotion(): void {
+  const motion = options.animations && !deviceReducedMotion.matches
+  setDiceMotion(motion)
+  document.body.classList.toggle('no-motion', !motion)
+  sky.set({ snow: resolveTheme(options.theme) === 'christmas', motion })
+}
+deviceReducedMotion.addEventListener('change', applyMotion)
 let setup: Setup
 let gm: GameManager
 let log: LogEntry[]
@@ -114,7 +133,7 @@ function restoreOrStart(): void {
 function apply(move: Move): void {
   const seat = gm.currentIndex
   const game = gm.game
-  const theme = THEMES[options.theme]
+  const theme = currentTheme()
   const tanksBefore = count(game.lockedDice).get('tanks') ?? 0
   const freeBefore = count(game.freeDice)
   const lockedBefore = new Set(game.lockedDice.map((d) => d.id))
@@ -174,7 +193,7 @@ function viewModel(): ViewModel {
   return {
     gm,
     seats: setup.seats,
-    theme: THEMES[options.theme],
+    theme: currentTheme(),
     log,
     humanMoves: isHumanTurn() && handoffFor === null ? gm.game.validMoves() : [],
     aiThinking,
@@ -292,26 +311,41 @@ $('form-new').addEventListener('submit', (event) => {
 
 const themeSelect = $<HTMLSelectElement>('opt-theme')
 const speedSelect = $<HTMLSelectElement>('opt-speed')
-themeSelect.append(...Object.entries(THEMES).map(([id, t]) => new Option(t.label, id)))
+themeSelect.append(
+  new Option('Automatic (Christmas in December)', 'auto'),
+  ...Object.entries(THEMES).map(([id, t]) => new Option(t.label, id)),
+)
+const animationsBox = $<HTMLInputElement>('opt-animations')
 speedSelect.append(...Object.entries(AI_SPEED_LABELS).map(([id, label]) => new Option(label, id)))
 
 $('btn-options').addEventListener('click', () => {
   themeSelect.value = options.theme
+  animationsBox.checked = options.animations
+  $('opt-animations-note').hidden = !deviceReducedMotion.matches
   speedSelect.value = options.aiSpeed
   $<HTMLDialogElement>('dlg-options').showModal()
 })
 themeSelect.addEventListener('change', () => {
-  if (isThemeId(themeSelect.value)) options = { ...options, theme: themeSelect.value }
+  const value = themeSelect.value
+  if (value === 'auto' || isThemeId(value)) options = { ...options, theme: value as ThemeSetting }
   saveOptions(options)
+  applyMotion()
   draw()
+})
+animationsBox.addEventListener('change', () => {
+  options = { ...options, animations: animationsBox.checked }
+  saveOptions(options)
+  applyMotion()
 })
 speedSelect.addEventListener('change', () => {
   options = { ...options, aiSpeed: speedSelect.value as AiSpeed }
   saveOptions(options)
 })
 
+$('btn-about').addEventListener('click', () => $<HTMLDialogElement>('dlg-about').showModal())
+
 $('btn-rules').addEventListener('click', () => {
-  renderRules(THEMES[options.theme])
+  renderRules(currentTheme())
   $<HTMLDialogElement>('dlg-rules').showModal()
 })
 
@@ -340,4 +374,5 @@ document.addEventListener('keydown', (event) => {
   else if (key === 'b') humanMove(PASS)
 })
 
+applyMotion()
 restoreOrStart()

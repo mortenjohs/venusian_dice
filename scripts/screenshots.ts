@@ -42,7 +42,8 @@ async function waitForHuman(page: Page): Promise<void> {
   )
 }
 
-const fast = { 'martian-dice/options': { theme: 'standard', aiSpeed: 'fast' } }
+// Animations off: screenshots don't depend on snow, twinkles or dice in flight.
+const fast = { 'venusian-dice/options': { theme: 'standard', aiSpeed: 'fast', animations: false } }
 
 // Desktop: a human turn, then the AI's turn.
 {
@@ -73,8 +74,8 @@ const fast = { 'martian-dice/options': { theme: 'standard', aiSpeed: 'fast' } }
   const page = await open(
     { width: 1280, height: 900 },
     {
-      'martian-dice/options': { theme: 'christmas', aiSpeed: 'fast' },
-      'martian-dice/setup': { seats: [{ name: 'Zorg', kind: 'expert' }, { name: 'Blip', kind: 'easy' }, { name: 'Vexa', kind: 'medium' }], targetScore: 8 },
+      'venusian-dice/options': { theme: 'christmas', aiSpeed: 'fast', animations: false },
+      'venusian-dice/setup': { seats: [{ name: 'Zorg', kind: 'expert' }, { name: 'Blip', kind: 'easy' }, { name: 'Vexa', kind: 'medium' }], targetScore: 8 },
     },
   )
   await page.waitForSelector('#btn-again', { timeout: 60_000 })
@@ -85,7 +86,7 @@ const fast = { 'martian-dice/options': { theme: 'standard', aiSpeed: 'fast' } }
 {
   const page = await open(
     { width: 390, height: 844 },
-    { ...fast, 'martian-dice/setup': { seats: [{ name: 'Ada', kind: 'human' }, { name: 'Bo', kind: 'human' }], targetScore: 25 } },
+    { ...fast, 'venusian-dice/setup': { seats: [{ name: 'Ada', kind: 'human' }, { name: 'Bo', kind: 'human' }], targetScore: 25 } },
   )
   await page.click('#btn-roll')
   await page.waitForTimeout(400)

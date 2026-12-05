@@ -19,7 +19,7 @@ const deathray = { one: 'Death ray', many: 'Death rays' }
 export const THEMES: Readonly<Record<ThemeId, Theme>> = {
   standard: {
     label: 'Standard',
-    title: 'Martian Dice',
+    title: 'Venusian Dice',
     faces: {
       cow: { one: 'Cow', many: 'Cows' },
       human: { one: 'Human', many: 'Humans' },
@@ -38,7 +38,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
   },
   christmas: {
     label: 'Christmas',
-    title: 'Martian Dice – Christmas Edition',
+    title: 'Venusian Dice – Christmas Edition',
     faces: {
       cow: { one: 'Santa', many: 'Santas' },
       human: { one: 'Snowperson', many: 'Snowpeople' },

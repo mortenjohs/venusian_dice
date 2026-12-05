@@ -4,7 +4,7 @@ Guidance for AI coding agents (Claude Code, Gemini CLI, Codex, Cursor, Copilot, 
 
 ## Overview
 
-Martian Dice in the browser: 2–6 players on one device (hot-seat), each a human or an AI at one of four levels. It runs entirely client-side and is deployed to GitHub Pages at <https://www.ervik.fr/MartianDice/>. It began as a TypeScript port of a 2013 Ruby/Sinatra app, which is kept in `legacy/`.
+Venusian Dice, a fan version of Martian Dice (by Scott Almes) in the browser: 2–6 players on one device (hot-seat), each a human or an AI at one of four levels. It runs entirely client-side and is deployed to GitHub Pages at <https://www.ervik.fr/venusian_dice/> (GitHub repo `mortenjohs/venusian_dice`). It began as a TypeScript port of a 2013 Ruby/Sinatra app, which is kept in `legacy/`.
 
 ## Commands
 
@@ -34,7 +34,7 @@ Pushing to `master` runs `.github/workflows/deploy.yml`: test, build, deploy `di
   - Hard: `TurnSolver`, exact expectimax over a turn's states (locked-dice counts), maximising expected points. ~50 ms per solve; one shared instance.
   - Expert: the same solver, but each final turn score s is valued by the estimated probability of winning after banking s (`endgame.ts`: plays out the rest of the game with turn scores drawn from `turnDistribution.ts`). Needs the game context (scores, seat, target), so it is built per turn.
   - `worker.ts` runs the AI in a Web Worker and reuses it for the moves of one turn.
-- **`src/ui/`**: `main.ts` is the controller (applies moves, writes the log, paces AI moves, hot-seat hand-off screen, dialogs, keyboard shortcuts R/B, saves to localStorage). `render.ts` draws the state; `animate.ts` makes dice fly between the kept area and the dice pool (each die image carries `data-die`, its stable `Dice.id`; only dice that change area fly); `theme.ts` holds the standard and Christmas labels and images; `settings.ts` holds setup, options and the saved session.
+- **`src/ui/`**: `main.ts` is the controller (applies moves, writes the log, paces AI moves, hot-seat hand-off screen, dialogs, keyboard shortcuts R/B, saves to localStorage). `render.ts` draws the state; `animate.ts` makes dice fly between the kept area and the dice pool (each die image carries `data-die`, its stable `Dice.id`; only dice that change area fly); `theme.ts` holds the standard and Christmas labels and images; `settings.ts` holds setup, options (theme `auto` = Christmas in December; Animations on/off) and the saved session; `sky.ts` draws the night sky on a canvas behind the page (twinkling stars, plus snow in the Christmas theme). All motion (sky, flying dice, CSS animations via `body.no-motion`) is off when the Animations option is off or the device prefers reduced motion; see `applyMotion()` in `main.ts`.
 - **Assets**: `public/gfx/*.png` are the original (Christmas) dice; `public/gfx/standard/*.svg` the standard theme, drawn to match.
 
 ## Tests

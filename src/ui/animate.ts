@@ -9,7 +9,12 @@
 const DURATION = 480
 const STAGGER = 35
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+let motion = true
+
+/** Whether dice may fly (see main.ts: the Animations option and the device's reduced-motion setting). */
+export function setDiceMotion(enabled: boolean): void {
+  motion = enabled
+}
 
 /** Ids of dice whose copy is still flying; their real image stays hidden, even across redraws. */
 const inFlight = new Set<string>()
@@ -38,7 +43,7 @@ export function captureDice(): Map<string, Spot> {
 }
 
 export function flyMovedDice(before: Map<string, Spot>): void {
-  if (reducedMotion.matches) return
+  if (!motion) return
   let n = 0
   for (const die of document.querySelectorAll<HTMLImageElement>('img[data-die]')) {
     const id = die.dataset.die!

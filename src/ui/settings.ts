@@ -21,9 +21,19 @@ export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 6
 export const AI_NAMES = ['Zorg', 'Blip', 'Vexa', 'Orbo', 'Nyx', 'Quill']
 
+/** 'auto': Christmas in December, standard the rest of the year. */
+export type ThemeSetting = 'auto' | ThemeId
+
 export interface Options {
-  theme: ThemeId
+  theme: ThemeSetting
   aiSpeed: AiSpeed
+  /** Falling snow, twinkling stars and moving dice. Also off when the device asks for reduced motion. */
+  animations: boolean
+}
+
+export function resolveTheme(setting: ThemeSetting, today = new Date()): ThemeId {
+  if (setting !== 'auto') return setting
+  return today.getMonth() === 11 ? 'christmas' : 'standard'
 }
 
 export interface Setup {
@@ -45,7 +55,7 @@ export interface Session {
   log: LogEntry[]
 }
 
-export const DEFAULT_OPTIONS: Options = { theme: 'standard', aiSpeed: 'normal' }
+export const DEFAULT_OPTIONS: Options = { theme: 'auto', aiSpeed: 'normal', animations: true }
 export const DEFAULT_SETUP: Setup = {
   seats: [
     { name: 'You', kind: 'human' },
@@ -54,11 +64,12 @@ export const DEFAULT_SETUP: Setup = {
   targetScore: DEFAULT_TARGET_SCORE,
 }
 
-const KEYS = { options: 'martian-dice/options', setup: 'martian-dice/setup', session: 'martian-dice/session' }
+const KEYS = { options: 'venusian-dice/options', setup: 'venusian-dice/setup', session: 'venusian-dice/session' }
 
 function read(key: string): unknown {
   try {
-    const raw = localStorage.getItem(key)
+    // Before the rename to Venusian Dice, keys started with 'martian-dice/'.
+    const raw = localStorage.getItem(key) ?? localStorage.getItem(key.replace('venusian-dice/', 'martian-dice/'))
     return raw === null ? null : JSON.parse(raw)
   } catch {
     return null
@@ -88,9 +99,13 @@ export function validSetup(value: unknown): value is Setup {
 export function loadOptions(): Options {
   const saved = read(KEYS.options)
   if (!isObject(saved)) return { ...DEFAULT_OPTIONS }
+  // Options saved before there was an Animations setting stored the old default theme,
+  // 'standard', even if nobody chose it; treat that as the new default.
+  if (saved.animations === undefined && saved.theme === 'standard') saved.theme = 'auto'
   return {
-    theme: typeof saved.theme === 'string' && isThemeId(saved.theme) ? saved.theme : DEFAULT_OPTIONS.theme,
+    theme: typeof saved.theme === 'string' && (saved.theme === 'auto' || isThemeId(saved.theme)) ? saved.theme : DEFAULT_OPTIONS.theme,
     aiSpeed: typeof saved.aiSpeed === 'string' && saved.aiSpeed in AI_DELAY ? (saved.aiSpeed as AiSpeed) : DEFAULT_OPTIONS.aiSpeed,
+    animations: typeof saved.animations === 'boolean' ? saved.animations : DEFAULT_OPTIONS.animations,
   }
 }
 

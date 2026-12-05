@@ -251,7 +251,7 @@ export function renderRules(theme: Theme): void {
   const f = theme.faces
   const img = (face: DieFace) => `<img class="inline-die" src="${theme.image[face]}" alt="">`
   $('rules').innerHTML = `
-    <p>You are Martians abducting Earthlings. Score the most points; the game ends after the round in which someone reaches the target score.</p>
+    <p>You are Venusians abducting Earthlings. Score the most points; the game ends after the round in which someone reaches the target score.</p>
     <h3>Your turn</h3>
     <ul>
       <li><strong>Roll</strong> all your free dice. ${img('tanks')} ${f.tanks.many} are set aside automatically.</li>

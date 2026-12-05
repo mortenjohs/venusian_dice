@@ -3,17 +3,19 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<meta name="description" content="Martian Dice: abduct cows, chickens and humans, but beware the tanks. Play against AIs or friends on one device.">
-	<title>Martian Dice</title>
+	<meta name="description" content="Venusian Dice: abduct cows, chickens and humans, but beware the tanks. Play against AIs or friends on one device. A fan version of Martian Dice by Scott Almes.">
+	<title>Venusian Dice</title>
 	<link rel="icon" href="gfx/deathrayicon.png">
 	<link rel="stylesheet" href="./src/ui/styles.css">
 </head>
 <body>
+<canvas id="sky" aria-hidden="true"></canvas>
 <header class="topbar">
-	<h1 id="title">Martian Dice</h1>
+	<h1 id="title">Venusian Dice</h1>
 	<nav>
 		<button id="btn-new" type="button">New game</button>
 		<button id="btn-rules" type="button">How to play</button>
+		<button id="btn-about" type="button">About</button>
 		<button id="btn-options" type="button">Options</button>
 	</nav>
 </header>
@@ -57,7 +59,8 @@
 </main>
 
 <footer>
-	<a href="https://github.com/mortenjohs/MartianDice">Source on GitHub</a>
+	<p>An unofficial fan version of Martian Dice, a game by Scott Almes (<a href="https://boardgamegeek.com/boardgame/99875/martian-dice">BoardGameGeek</a>).</p>
+	<p><a href="https://github.com/mortenjohs/venusian_dice">Source on GitHub</a></p>
 </footer>
 
 <div id="handoff" class="overlay" hidden>
@@ -87,6 +90,8 @@
 		<h2 id="dlg-options-title">Options</h2>
 		<label class="row">Theme <select id="opt-theme"></select></label>
 		<label class="row">AI speed <select id="opt-speed"></select></label>
+		<label class="row"><input type="checkbox" id="opt-animations"> Animations: night sky, snow and moving dice</label>
+		<p class="muted small" id="opt-animations-note" hidden>Your device asks for reduced motion, so animations stay off.</p>
 		<div class="dialog-actions"><button class="primary">Done</button></div>
 	</form>
 </dialog>
@@ -96,6 +101,34 @@
 		<h2 id="dlg-rules-title">How to play</h2>
 		<div id="rules"></div>
 		<div class="dialog-actions"><button class="primary">Got it</button></div>
+	</form>
+</dialog>
+
+<dialog id="dlg-about" aria-labelledby="dlg-about-title">
+	<form method="dialog">
+		<h2 id="dlg-about-title">About</h2>
+		<div class="about">
+			<p><strong>Venusian Dice</strong> is a fan version of <strong>Martian Dice</strong>, designed by <strong>Scott Almes</strong> and first published in 2011 by Tasty Minstrel Games. Read more about it, and find the real thing, on <a href="https://boardgamegeek.com/boardgame/99875/martian-dice" target="_blank" rel="noopener">BoardGameGeek</a>.</p>
+			<p class="muted">It is unofficial and not affiliated with the designer or the publishers. If you like it, buy the game!</p>
+
+			<h3>From dice to browser</h3>
+			<ol class="timeline">
+				<li>
+					<span class="when">2011</span>
+					<div><strong>The dice game.</strong> Thirteen custom dice, a push-your-luck turn and a simple question: keep rolling for more Earthlings, or stop before the tanks win?</div>
+				</li>
+				<li>
+					<span class="when">2013</span>
+					<div><strong>The Ruby version.</strong> I bought the game at Spiel in Essen in October 2013. Soon after, I implemented the rules in Ruby to explore the strategy, with an AI that tries hundreds of random ways to finish the turn before each move, and a test harness pitting it against random play. In December it became a small web game (Sinatra and jQuery) for playing against the AI: the <em>Christmas Edition</em>, with Santas, reindeer and snowpeople, packaged as a Mac app and a Windows program.</div>
+				</li>
+				<li>
+					<span class="when">2026</span>
+					<div><strong>This version.</strong> Ported to TypeScript and running entirely in the browser, with no server or install. Games recorded from the Ruby code were replayed to make sure the rules match exactly. New: the game ends at a target score, up to six players can share one device, and there are four AI levels. The top two compute the best play for a turn exactly; <em>Expert</em> plays for the best chance of winning the game rather than the most points. The Christmas dice are still here: choose the theme under Options. And the aliens moved from Mars to Venus, hence the new name. Ported with the help of Claude Code.</div>
+				</li>
+			</ol>
+			<p><a href="https://github.com/mortenjohs/venusian_dice" target="_blank" rel="noopener">Source code on GitHub</a></p>
+		</div>
+		<div class="dialog-actions"><button class="primary">Close</button></div>
 	</form>
 </dialog>
 
