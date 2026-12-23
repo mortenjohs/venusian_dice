@@ -1,10 +1,11 @@
 // The end-of-game popup: who won, the final ranking, and three charts: each
 // player's score round by round (target dotted), the Earthlings abducted by
 // all players round by round, one line per kind, and a small bar chart per
-// player of what they abducted.
+// player of what they abducted. Then a table of each player's turns: rolls
+// and dice left per turn, best turn and tanks rolled.
 
 import { LIVESTOCK, type Livestock } from '../game/dice'
-import type { GameManager } from '../game/gameManager'
+import type { GameManager, PlayerStats } from '../game/gameManager'
 import { t } from './i18n'
 import { $ } from './render'
 import type { Seat } from './settings'
@@ -292,6 +293,44 @@ function abductionBars(byPlayer: readonly Record<Livestock, number>[], names: re
   return figure(t.abductedByPlayer, row, legend)
 }
 
+/** Each player's turns in numbers; the best single turn stands out. */
+function statsTable(stats: readonly PlayerStats[], names: readonly string[], theme: Theme): HTMLElement {
+  const decimal = new Intl.NumberFormat(t.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const columns: { head: string; value: (s: PlayerStats) => number | null; text: (v: number) => string; highlight?: boolean }[] = [
+    { head: t.statsRolls, value: (s) => s.rollsPerTurn, text: (v) => decimal.format(v) },
+    { head: t.statsDiceLeft, value: (s) => s.diceLeftPerTurn, text: (v) => decimal.format(v) },
+    { head: t.statsBestTurn, value: (s) => s.bestTurn, text: String, highlight: true },
+    { head: t.statsTanks(theme.faces), value: (s) => s.tanks, text: String },
+  ]
+  const table = html('table', 'stats')
+  const head = html('tr')
+  head.append(Object.assign(html('th', '', t.statsPlayer), { scope: 'col' }), ...columns.map((c) => Object.assign(html('th', '', c.head), { scope: 'col' })))
+  table.append(html('thead'), html('tbody'))
+  table.tHead!.append(head)
+  const rows = stats.map((s, i) => {
+    const tr = html('tr')
+    const name = Object.assign(html('th', '', names[i]), { scope: 'row' })
+    const key = html('span', 'player-key')
+    key.style.background = PLAYER_STYLES[i % PLAYER_STYLES.length]!.color
+    name.prepend(key)
+    tr.append(name)
+    return tr
+  })
+  for (const column of columns) {
+    const values = stats.map(column.value)
+    const known = values.filter((v): v is number => v !== null)
+    const best = column.highlight && known.length > 1 ? Math.max(...known) : null
+    values.forEach((v, i) => {
+      const td = html('td', v !== null && v === best ? 'best' : '', v === null ? '–' : column.text(v))
+      rows[i]!.append(td)
+    })
+  }
+  table.tBodies[0]!.append(...rows)
+  const scroll = html('div', 'stats-scroll')
+  scroll.append(table)
+  return figure(t.statsTitle, scroll)
+}
+
 /** Fills in the results dialog for a finished game. */
 export function renderResults(gm: GameManager, seats: readonly Seat[], theme: Theme): void {
   const winners = gm.winners
@@ -316,8 +355,9 @@ export function renderResults(gm: GameManager, seats: readonly Seat[], theme: Th
   const scores = gm.scoreHistory
   const abductions = gm.abductionHistory
   const byPlayer = gm.abductionsByPlayer
-  charts.hidden = !scores || !abductions || !byPlayer
-  if (!scores || !abductions || !byPlayer) return
+  const stats = gm.statsByPlayer
+  charts.hidden = !scores || !abductions || !byPlayer || !stats
+  if (!scores || !abductions || !byPlayer || !stats) return
   charts.replaceChildren(
     lineChart(
       scores.map((values, i) => ({ name: names[i]!, values, style: PLAYER_STYLES[i % PLAYER_STYLES.length]! })),
@@ -328,5 +368,6 @@ export function renderResults(gm: GameManager, seats: readonly Seat[], theme: Th
       { title: t.abductedByAll, height: 200 },
     ),
     abductionBars(byPlayer, names, theme),
+    statsTable(stats, names, theme),
   )
 }

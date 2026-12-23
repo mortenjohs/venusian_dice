@@ -246,4 +246,10 @@ export const nb: Strings = {
   afterRound: (r) => `Etter runde ${r}`,
   target: (n) => `Mål ${n}`,
   inAll: (n) => `${n} til sammen`,
+  statsTitle: 'Rundene, spiller for spiller',
+  statsPlayer: 'Spiller',
+  statsRolls: 'Kast per runde',
+  statsDiceLeft: 'Terninger igjen per runde',
+  statsBestTurn: 'Beste runde',
+  statsTanks: (f) => `${f.tanks.many} totalt`,
 }

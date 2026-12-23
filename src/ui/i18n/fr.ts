@@ -250,4 +250,10 @@ export const fr: Strings = {
   afterRound: (r) => `Après la manche ${r}`,
   target: (n) => `Objectif ${n}`,
   inAll: (n) => `${n} au total`,
+  statsTitle: 'Les tours, joueur par joueur',
+  statsPlayer: 'Joueur',
+  statsRolls: 'Lancers par tour',
+  statsDiceLeft: 'Dés restants par tour',
+  statsBestTurn: 'Meilleur tour',
+  statsTanks: (f) => `${f.tanks.many} obtenus`,
 }

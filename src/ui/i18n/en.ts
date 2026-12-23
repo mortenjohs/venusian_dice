@@ -245,4 +245,10 @@ export const en: Strings = {
   afterRound: (r) => `After round ${r}`,
   target: (n) => `Target ${n}`,
   inAll: (n) => `${n} in all`,
+  statsTitle: 'Turns, player by player',
+  statsPlayer: 'Player',
+  statsRolls: 'Rolls per turn',
+  statsDiceLeft: 'Dice left per turn',
+  statsBestTurn: 'Best turn',
+  statsTanks: (f) => `${f.tanks.many} rolled`,
 }

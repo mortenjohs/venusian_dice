@@ -36,6 +36,21 @@ export interface TurnSummary {
   /** Earthlings abducted, by kind: those kept, unless the tanks won (then none). */
   abducted: Record<Livestock, number>
   bust: boolean
+  /** Rolls in the turn. These three are missing in games saved before they were recorded. */
+  rolls?: number
+  /** Dice neither kept nor tanks when the turn ended. */
+  diceLeft?: number
+  /** Tanks rolled in the turn (all of them are set aside). */
+  tanks?: number
+}
+
+/** A player's turns summed up, for the end-of-game table. Averages are null if no turn recorded them. */
+export interface PlayerStats {
+  turns: number
+  rollsPerTurn: number | null
+  diceLeftPerTurn: number | null
+  bestTurn: number
+  tanks: number | null
 }
 
 export interface GameManagerOptions {
@@ -56,6 +71,8 @@ export interface SavedGame {
   lastTurn: TurnResult | null
   /** Every finished turn, per player. Missing in games saved before it was recorded. */
   turnLog?: TurnSummary[][]
+  /** Rolls so far in the turn under way. */
+  rolls?: number
 }
 
 export const DEFAULT_TARGET_SCORE = 25
@@ -71,6 +88,8 @@ export class GameManager {
   private turns = 0
   /** Every finished turn, per player. */
   private turnLog: TurnSummary[][]
+  /** Rolls so far in the turn under way. */
+  private rolls = 0
   private finished = false
 
   constructor(players: readonly Player[], options: GameManagerOptions = {}) {
@@ -136,6 +155,24 @@ export class GameManager {
     })
   }
 
+  /** Each player's rolls, dice left and tanks per turn, and best turn. Null like scoreHistory. */
+  get statsByPlayer(): PlayerStats[] | null {
+    if (!this.hasTurnLog()) return null
+    const average = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
+    const recorded = (turns: TurnSummary[], key: 'rolls' | 'diceLeft' | 'tanks') =>
+      turns.flatMap((t) => (typeof t[key] === 'number' ? [t[key]] : []))
+    return this.turnLog.map((turns) => {
+      const tanks = recorded(turns, 'tanks')
+      return {
+        turns: turns.length,
+        rollsPerTurn: average(recorded(turns, 'rolls')),
+        diceLeftPerTurn: average(recorded(turns, 'diceLeft')),
+        bestTurn: Math.max(0, ...turns.map((t) => t.score)),
+        tanks: tanks.length ? tanks.reduce((a, b) => a + b, 0) : null,
+      }
+    })
+  }
+
   /** False for a game restored from a save without its turns (they no longer add up to the scores). */
   private hasTurnLog(): boolean {
     return this.turnLog.every((turns, i) => turns.reduce((sum, t) => sum + t.score, 0) === this.players[i]!.score)
@@ -162,12 +199,20 @@ export class GameManager {
       this.currentPlayer.addPoints(result.score)
       const abducted = { cow: 0, human: 0, chicken: 0 }
       if (!result.bust) for (const face of result.locked) if (face in abducted) abducted[face as Livestock]++
-      this.turnLog[this.currentIndex]!.push({ score: result.score, abducted, bust: result.bust })
+      this.turnLog[this.currentIndex]!.push({
+        score: result.score,
+        abducted,
+        bust: result.bust,
+        rolls: this.rolls,
+        diceLeft: this.game.freeDice.length,
+        tanks: result.locked.filter((f) => f === 'tanks').length,
+      })
+      this.rolls = 0
       this.game.performMove(move)
       this.lastTurn = result
       this.nextPlayer()
     } else {
-      this.game.performMove(move)
+      if (this.game.performMove(move) && move[0] === 'roll') this.rolls++
     }
     this.lastMove = move
   }
@@ -207,6 +252,7 @@ export class GameManager {
       lastMove: this.lastMove,
       lastTurn: this.lastTurn,
       turnLog: this.turnLog.map((turns) => turns.map((t) => ({ ...t, abducted: { ...t.abducted } }))),
+      rolls: this.rolls,
     }
   }
 
@@ -230,6 +276,7 @@ export class GameManager {
     if (Array.isArray(saved.turnLog) && saved.turnLog.length === players.length && saved.turnLog.every(Array.isArray)) {
       gm.turnLog = saved.turnLog.map((turns) => turns.map((t) => ({ ...t, abducted: { ...t.abducted } })))
     }
+    gm.rolls = typeof saved.rolls === 'number' ? saved.rolls : 0
     gm.finished = gm.roundCompleteAndTargetReached()
     return gm
   }

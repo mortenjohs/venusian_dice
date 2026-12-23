@@ -181,6 +181,13 @@ export interface Strings {
   afterRound(r: number): string
   target(n: number): string
   inAll(n: number): string
+  /** The table of turn statistics, one row per player. */
+  statsTitle: string
+  statsPlayer: string
+  statsRolls: string
+  statsDiceLeft: string
+  statsBestTurn: string
+  statsTanks(faces: FaceNames): string
 }
 
 /** "Death rays" → "death rays", "Pères Noël" → "pères Noël": a name inside a sentence. */

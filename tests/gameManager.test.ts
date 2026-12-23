@@ -166,3 +166,53 @@ describe('GameManager: abductions', () => {
     expect(GameManager.fromJSON(JSON.parse(JSON.stringify(gm.toJSON()))).abductionsByPlayer).toEqual(gm.abductionsByPlayer)
   })
 })
+
+describe('GameManager: turn statistics', () => {
+  it('counts rolls, dice left, tanks and the best turn, per player', () => {
+    const queue: Face[] = []
+    const gm = new GameManager(players('a', 'b'), { targetScore: 25, rng: rolling(queue) })
+    // a: two rolls (2 tanks, then 1 more), 3 cows and 4 death rays kept, 3 dice left: 3 points.
+    queue.push('tanks', 'tanks', 'cow', 'cow', 'cow', ...Array(8).fill('deathray'))
+    gm.performMove('a', ROLL)
+    gm.performMove('a', keepMove('cow'))
+    queue.push('tanks', ...Array(4).fill('deathray'), 'human', 'human', 'human')
+    gm.performMove('a', ROLL)
+    gm.performMove('a', ROLL) // not valid before keeping something: not counted
+    gm.performMove('a', keepMove('deathray'))
+    gm.performMove('a', PASS)
+    // b: one roll, 5 cows, 8 dice left: 5 points.
+    queue.push(...Array(5).fill('cow'), ...Array(8).fill('deathray'))
+    gm.performMove('b', ROLL)
+    gm.performMove('b', keepMove('cow'))
+    gm.performMove('b', PASS)
+    // a: one roll, 1 cow, 12 dice left: 1 point.
+    queue.push('cow', ...Array(12).fill('deathray'))
+    gm.performMove('a', ROLL)
+    gm.performMove('a', keepMove('cow'))
+    gm.performMove('a', PASS)
+
+    expect(gm.statsByPlayer).toEqual([
+      { turns: 2, rollsPerTurn: 1.5, diceLeftPerTurn: 7.5, bestTurn: 3, tanks: 3 },
+      { turns: 1, rollsPerTurn: 1, diceLeftPerTurn: 8, bestTurn: 5, tanks: 0 },
+    ])
+    expect(GameManager.fromJSON(JSON.parse(JSON.stringify(gm.toJSON()))).statsByPlayer).toEqual(gm.statsByPlayer)
+  })
+
+  it('keeps the rolls of a turn under way when saved, and leaves out what older saves lack', () => {
+    const queue: Face[] = []
+    const gm = new GameManager(players('a', 'b'), { targetScore: 25, rng: rolling(queue) })
+    queue.push('cow', ...Array(12).fill('deathray'))
+    gm.performMove('a', ROLL)
+    gm.performMove('a', keepMove('cow'))
+    const restored = GameManager.fromJSON(JSON.parse(JSON.stringify(gm.toJSON())))
+    restored.performMove('a', PASS)
+    expect(restored.statsByPlayer![0]!.rollsPerTurn).toBe(1)
+
+    const old = gm.toJSON()
+    gm.performMove('a', PASS)
+    const saved = gm.toJSON()
+    saved.turnLog = saved.turnLog!.map((turns) => turns.map(({ rolls: _r, diceLeft: _d, tanks: _t, ...rest }) => rest))
+    expect(GameManager.fromJSON(saved).statsByPlayer![0]).toEqual({ turns: 1, rollsPerTurn: null, diceLeftPerTurn: null, bestTurn: 1, tanks: null })
+    expect(old.rolls).toBe(1)
+  })
+})

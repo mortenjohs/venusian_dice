@@ -86,6 +86,8 @@ const fast = { 'venusian-dice/options': { theme: 'standard', aiSpeed: 'fast', an
   )
   await page.waitForSelector('#dlg-results[open]', { timeout: 60_000 })
   await shot(page, '07-christmas-results')
+  await page.locator('table.stats').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${outDir}/07a-christmas-results-stats.png` })
   await page.click('#dlg-results button[value="close"]')
   await shot(page, '07b-christmas-game-over')
 }
@@ -98,6 +100,8 @@ const fast = { 'venusian-dice/options': { theme: 'standard', aiSpeed: 'fast', an
   )
   await page.waitForSelector('#dlg-results[open]', { timeout: 60_000 })
   await page.screenshot({ path: `${outDir}/10-mobile-results.png` })
+  await page.locator('table.stats').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${outDir}/10a-mobile-results-stats.png` })
 }
 
 // Mobile, hot-seat with two humans: the hand-off screen.

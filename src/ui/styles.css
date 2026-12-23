@@ -478,3 +478,15 @@ body.no-motion #dlg-results .trophy { animation: none; }
 .chart-tip > div:not(.tip-head) { display: flex; align-items: center; gap: 0.4rem; }
 .chart-tip strong { margin-left: auto; padding-left: 0.8rem; font-variant-numeric: tabular-nums; }
 #status .over-actions, #status #btn-results { margin-left: 0.5rem; }
+
+/* Turn statistics (results) */
+
+.stats-scroll { overflow-x: auto; }
+table.stats { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+table.stats th, table.stats td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); }
+table.stats thead th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-align: right; vertical-align: bottom; }
+table.stats thead th:first-child, table.stats tbody th { text-align: left; }
+table.stats tbody th { font-weight: 700; white-space: nowrap; }
+table.stats td { text-align: right; }
+table.stats td.best { color: var(--gold); font-weight: 700; }
+table.stats .player-key { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.45rem; }
