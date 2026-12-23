@@ -100,7 +100,7 @@ export function defaultSetup(): Setup {
   }
 }
 
-const KEYS = { options: 'venusian-dice/options', setup: 'venusian-dice/setup', session: 'venusian-dice/session' }
+const KEYS = { options: 'venusian-dice/options', setup: 'venusian-dice/setup', session: 'venusian-dice/session', tips: 'venusian-dice/tips' }
 
 function read(key: string): unknown {
   try {
@@ -169,3 +169,21 @@ export function loadSession(): Session | null {
 }
 
 export const saveSession = (session: Session) => write(KEYS.session, session)
+
+/** Which tips have been shown, and whether they are turned off. */
+export interface TipsProgress {
+  off: boolean
+  seen: string[]
+}
+
+/** Nothing saved yet: no options, setup, game or tips (under the new or the old names). */
+export const isFirstVisit = () => Object.values(KEYS).every((key) => read(key) === null)
+
+/** Without saved progress the tips are off: people who played before tips existed don't get them unasked. */
+export function loadTips(): TipsProgress {
+  const saved = read(KEYS.tips)
+  if (!isObject(saved) || !Array.isArray(saved.seen)) return { off: true, seen: [] }
+  return { off: saved.off === true, seen: saved.seen.filter((id): id is string => typeof id === 'string') }
+}
+
+export const saveTips = (tips: TipsProgress) => write(KEYS.tips, tips)

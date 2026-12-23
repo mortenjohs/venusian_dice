@@ -323,7 +323,51 @@ dialog h2 { font-size: 1.2rem; color: var(--text); text-transform: none; letter-
 #rules h3 { font-size: 1rem; margin: 1rem 0 0.3rem; }
 #rules p, #rules ul { margin: 0.3rem 0; }
 kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 0.35em; font: inherit; font-size: 0.85em; }
-#rules .inline-die { width: 28px; height: 28px; vertical-align: middle; border-radius: 5px; }
+#rules .inline-die, #welcome-body .inline-die { width: 28px; height: 28px; vertical-align: middle; border-radius: 5px; }
+button.secondary { background: transparent; border-color: transparent; color: var(--muted); margin-right: auto; }
+button.secondary:hover:not(:disabled) { color: var(--text); border-color: var(--line); }
+
+/* Welcome (first visit) */
+
+#dlg-welcome { width: min(480px, calc(100vw - 2rem)); }
+#dlg-welcome h2 { font-size: 1.4rem; }
+#welcome-step { margin: 0 0 0.3rem; }
+#welcome-body { min-height: 8.5rem; }
+#welcome-body p { margin: 0.5rem 0; }
+#welcome-tips-row[hidden], #dlg-welcome button[hidden] { display: none; }
+
+/* Tips during play */
+
+#tip {
+  position: absolute;
+  z-index: 5;
+  background: var(--panel-2);
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  padding: 0.7rem 0.8rem 0.6rem;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.55);
+  font-size: 0.95rem;
+}
+#tip[hidden] { display: none; }
+#tip p { margin: 0; }
+#tip .tip-label { color: var(--gold); }
+#tip::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--arrow, 50%) - 7px);
+  top: -8px;
+  border: 7px solid transparent;
+  border-top: 0;
+  border-bottom: 8px solid var(--gold);
+}
+.tip-actions { display: flex; justify-content: flex-end; gap: 0.4rem; margin-top: 0.55rem; }
+.tip-actions button { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
+.tip-actions .tip-stop { background: transparent; border-color: transparent; color: var(--muted); margin-right: auto; padding-left: 0; }
+.tip-actions .tip-stop:hover { color: var(--text); }
+#tip.appear { animation: tip-in 0.25s ease-out; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(4px); } }
+body.no-motion #tip.appear { animation: none; }
+@media (prefers-reduced-motion: reduce) { #tip.appear { animation: none; } }
 
 .overlay {
   position: fixed;

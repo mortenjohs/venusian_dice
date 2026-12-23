@@ -115,6 +115,27 @@ const fast = { 'venusian-dice/options': { theme: 'standard', aiSpeed: 'fast', an
   await page.screenshot({ path: `${outDir}/09-mobile-handoff.png` })
 }
 
+// First visit (nothing saved): the welcome, then tips on the first turn. Desktop and mobile.
+for (const [viewport, prefix] of [[{ width: 1280, height: 900 }, '11'], [{ width: 390, height: 844 }, '12']] as const) {
+  const page = await open(viewport)
+  await page.waitForSelector('#dlg-welcome[open]')
+  await shot(page, `${prefix}-welcome`)
+  await page.click('#btn-welcome-next')
+  await page.click('#btn-welcome-next')
+  await shot(page, `${prefix}b-welcome-last`)
+  await page.click('#btn-welcome-next')
+  await page.waitForSelector('#tip:not([hidden])')
+  await page.waitForTimeout(400)
+  await shot(page, `${prefix}c-tip-roll`)
+  await page.click('#btn-roll')
+  await page.waitForSelector('#tip:not([hidden])', { timeout: 10_000 })
+  await page.waitForTimeout(400)
+  await shot(page, `${prefix}d-tip-after-roll`)
+  await page.click('#tip .tip-got-it')
+  await page.waitForTimeout(1000)
+  await shot(page, `${prefix}e-tip-next`)
+}
+
 await browser.close()
 if (errors.length) {
   console.error('Page errors:\n' + errors.join('\n'))

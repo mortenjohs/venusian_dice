@@ -50,9 +50,17 @@ export interface PageText {
   close: string
   playAgain: string
   gotIt: string
+  /** In How to play: start the welcome and the tips over. */
+  replayIntro: string
   /** HTML: the whole About text. */
   aboutBody: string
 }
+
+/** The tips shown during play, once each; see tips.ts. */
+export type TipId = 'roll' | 'tanks' | 'keep' | 'earthlings' | 'bank' | 'danger' | 'turnOver' | 'ai' | 'scores'
+
+/** HTML for a card of the welcome; `img(face)` gives a small die picture. */
+export type WelcomeCard = { title: string; body: (faces: FaceNames, img: (face: Face) => string, target: number) => string }
 
 /** Something that happened, for the game log; worded when shown, so it follows the language and theme. */
 export type LogEvent =
@@ -140,6 +148,23 @@ export interface Strings {
 
   /** HTML for How to play; `img(face)` gives a small die picture. */
   rules(faces: FaceNames, img: (face: Face) => string): string
+
+  /** The welcome on a first visit: a few cards on the rules. */
+  welcome: {
+    cards: WelcomeCard[]
+    /** "1 / 3" */
+    step(n: number, total: number): string
+    showTips: string
+    skip: string
+    back: string
+    next: string
+    play: string
+  }
+
+  /** Tips during play. `name` is the player on turn. */
+  tips: Record<TipId, (faces: FaceNames, name: string) => string>
+  tip: string
+  noMoreTips: string
 
   /** A game log line, after the player's name. */
   log(event: LogEvent, faces: FaceNames): string

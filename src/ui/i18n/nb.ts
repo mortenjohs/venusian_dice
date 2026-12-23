@@ -42,6 +42,7 @@ export const nb: Strings = {
     close: 'Lukk',
     playAgain: 'Spill igjen',
     gotIt: 'Skjønner',
+    replayIntro: 'Vis introduksjonen og tipsene igjen',
     aboutBody: `
       <p><strong>Venusian Dice</strong> er en fanversjon av <strong>Martian Dice</strong>, laget av <strong>Scott Almes</strong> og først utgitt i 2011 av Tasty Minstrel Games. Les mer om spillet, og finn det ekte, på <a href="https://boardgamegeek.com/boardgame/99875/martian-dice" target="_blank" rel="noopener">BoardGameGeek</a>.</p>
       <p class="muted">Den er uoffisiell og har ingen tilknytning til spilldesigneren eller forlagene. Liker du den, så kjøp spillet!</p>
@@ -169,6 +170,49 @@ export const nb: Strings = {
     </ul>
     <h3>Snarveier</h3>
     <p><kbd>R</kbd> kast, <kbd>B</kbd> sikre, <kbd>C</kbd> eller <kbd>Enter</kbd> fortsett etter runden til en KI.</p>`,
+
+  welcome: {
+    cards: [
+      {
+        title: 'Velkommen, venusianer!',
+        body: (f, img, target) => `
+          <p>Oppdraget ditt: bortføre jordboere. ${img('cow')} ${lower(f.cow.many)}, ${img('human')} ${lower(f.human.many)} og ${img('chicken')} ${lower(f.chicken.many)}.</p>
+          <p>Spillerne kaster 13 terninger etter tur. Den første som når ${target} poeng, avslutter spillet, men runden spilles ferdig, så alle får like mange turer.</p>`,
+      },
+      {
+        title: 'Kast, behold, kast igjen',
+        body: (f, img) => `
+          <p>Etter hvert kast beholder du <strong>alle</strong> terningene med én side og kaster resten på nytt. ${img('tanks')} ${f.tanks.many} legges til side av seg selv.</p>
+          <p>Hvert slag jordboere kan bare beholdes én gang per runde; ${img('deathray')} ${lower(f.deathray.many)} så ofte du vil.</p>`,
+      },
+      {
+        title: 'Vit når du skal stoppe',
+        body: (f) => `
+          <p>Stopp når du vil og sikre poengene: 1 per jordboer, +3 hvis du har alle tre slagene.</p>
+          <p>Men er det flere ${lower(f.tanks.many)} enn ${lower(f.deathray.many)} når runden slutter, gir den 0 poeng.</p>`,
+      },
+    ],
+    step: (n, total) => `${n} / ${total}`,
+    showTips: 'Vis tips mens jeg spiller',
+    skip: 'Hopp over',
+    back: 'Tilbake',
+    next: 'Neste',
+    play: 'Sett i gang!',
+  },
+
+  tips: {
+    roll: () => 'Kast terningene for å starte runden din (snarvei R).',
+    tanks: (f) => `${f.tanks.many} legges til side med én gang og kan ikke kastes på nytt. Når runden slutter, trenger du minst like mange ${lower(f.deathray.many)}, ellers gir den 0 poeng.`,
+    keep: (f) => `Velg en gruppe for å beholde alle terningene med den siden: hvert slag jordboere én gang per runde, ${lower(f.deathray.many)} så ofte du vil.`,
+    earthlings: (f) => `Hver jordboer du beholder, gir 1 poeng. Behold ${lower(f.cow.many)}, ${lower(f.human.many)} og ${lower(f.chicken.many)} i samme runde for +3 i bonus.`,
+    bank: (f) => `Sikre for å legge poengene til summen din og avslutte runden (B). Kaster du igjen, kan du få flere jordboere, eller flere ${lower(f.tanks.many)}.`,
+    danger: (f) => `Det er flere ${lower(f.tanks.many)} enn ${lower(f.deathray.many)}, så avslutter du nå, får du 0 poeng. Kast igjen og behold ${lower(f.deathray.many)} for å ta dem igjen.`,
+    turnOver: () => 'Kan du ikke beholde noe etter et kast, eller er alle terningene beholdt, er runden over. Avslutt den for å få poengene.',
+    ai: (_f, name) => `${name} spilles av datamaskinen. Se hva den beholder; når den er ferdig, trykk Fortsett (C).`,
+    scores: () => 'Poengene du sikrer, legges sammen her. Hele reglene finner du alltid under Slik spiller du.',
+  },
+  tip: 'Tips',
+  noMoreTips: 'Ingen flere tips',
 
   log(e, f) {
     switch (e.type) {

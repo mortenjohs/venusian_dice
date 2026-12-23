@@ -29,6 +29,7 @@ import {
   saveOptions,
   saveSession,
   saveSetup,
+  isFirstVisit,
   type Seat,
   type SeatKind,
   resolveTheme,
@@ -40,8 +41,12 @@ import { renderResults } from './results'
 import { Sky } from './sky'
 import { isLanguage, LANGUAGE_IDS, LANGUAGES, type LanguageSetting, type LogEvent, resolveLanguage, setLanguage, t } from './i18n'
 import { getTheme, isThemeId, type Theme, THEME_IDS } from './theme'
+import { Tips } from './tips'
 
 const LOG_LIMIT = 60
+
+/** Checked before anything is saved: a first visit gets the welcome and the tips. */
+const firstVisit = isFirstVisit()
 
 let options: Options = loadOptions()
 
@@ -86,6 +91,12 @@ let aiTurnDone = false
 let handoffFor: number | null = null
 /** Bumped on every new game, so late AI answers for an old game are ignored. */
 let epoch = 0
+
+const tips = new Tips($('tip'))
+tips.onDismiss = () => updateTips()
+if (firstVisit) tips.reset(true)
+/** No tip before the welcome has been seen. */
+let welcomePending = firstVisit
 
 // --- AI worker -----------------------------------------------------------------
 
@@ -132,6 +143,7 @@ function startGame(newSetup: Setup): void {
   aiThinking = false
   aiTurnDone = false
   handoffFor = null
+  tips.hide()
   saveSetup(setup)
   afterChange()
 }
@@ -301,6 +313,13 @@ function draw(): void {
   } else if (aiTurnDone) {
     $('btn-continue').focus({ preventScroll: true })
   }
+  updateTips()
+}
+
+function updateTips(): void {
+  const blocked = welcomePending || handoffFor !== null || !!document.querySelector('dialog[open]')
+  const context = { gm, seats: setup.seats, humanMoves: viewModel().humanMoves, settling: isRolling() || arrivingTanks.size > 0 }
+  tips.update(context, currentTheme(), blocked, motionOn())
 }
 
 async function playAiIfNeeded(): Promise<void> {
@@ -339,12 +358,14 @@ async function playAiIfNeeded(): Promise<void> {
 function continueAfterAi(): void {
   if (!aiTurnDone) return
   aiTurnDone = false
+  tips.hide()
   apply(PASS)
 }
 
 function humanMove(move: Move): void {
   if (!isHumanTurn() || handoffFor !== null) return
   if (!gm.game.validMoves().some((m) => m[0] === move[0] && m[1] === move[1])) return
+  tips.hide()
   apply(move)
 }
 
@@ -475,6 +496,70 @@ $('btn-rules').addEventListener('click', () => {
   renderRules(currentTheme())
   $<HTMLDialogElement>('dlg-rules').showModal()
 })
+$('btn-replay-intro').addEventListener('click', () => {
+  $<HTMLDialogElement>('dlg-rules').close()
+  tips.reset(true)
+  openWelcome()
+})
+
+// --- Welcome (first visit) -------------------------------------------------------
+
+const welcome = $<HTMLDialogElement>('dlg-welcome')
+const welcomeNext = $<HTMLButtonElement>('btn-welcome-next')
+const welcomeBack = $<HTMLButtonElement>('btn-welcome-back')
+const welcomeSkip = $<HTMLButtonElement>('btn-welcome-skip')
+let welcomeStep = 0
+
+function renderWelcome(): void {
+  const cards = t.welcome.cards
+  const card = cards[welcomeStep]!
+  const theme = currentTheme()
+  const img = (face: Face) => `<img class="inline-die" src="${theme.image[face]}" alt="">`
+  const last = welcomeStep === cards.length - 1
+  $('welcome-step').textContent = t.welcome.step(welcomeStep + 1, cards.length)
+  $('welcome-title').textContent = card.title
+  $('welcome-body').innerHTML = card.body(theme.faces, img, setup.targetScore)
+  $('welcome-tips-row').hidden = !last
+  $('welcome-tips-label').textContent = t.welcome.showTips
+  welcomeSkip.textContent = t.welcome.skip
+  welcomeSkip.hidden = last
+  welcomeBack.textContent = t.welcome.back
+  welcomeBack.hidden = welcomeStep === 0
+  welcomeNext.textContent = last ? t.welcome.play : t.welcome.next
+}
+
+function openWelcome(): void {
+  welcomeStep = 0
+  $<HTMLInputElement>('welcome-tips').checked = true
+  renderWelcome()
+  welcome.returnValue = ''
+  welcome.showModal()
+  welcomePending = false
+  welcomeNext.focus()
+}
+
+welcomeNext.addEventListener('click', () => {
+  if (welcomeStep === t.welcome.cards.length - 1) {
+    welcome.close('play')
+    return
+  }
+  welcomeStep++
+  renderWelcome()
+  welcomeNext.focus()
+})
+welcomeBack.addEventListener('click', () => {
+  welcomeStep--
+  renderWelcome()
+  ;(welcomeBack.hidden ? welcomeNext : welcomeBack).focus()
+})
+// Skipping (or Esc) keeps the tips on: they explain the same rules in play.
+welcomeSkip.addEventListener('click', () => welcome.close())
+welcome.addEventListener('close', () => {
+  if (welcome.returnValue === 'play' && !$<HTMLInputElement>('welcome-tips').checked) tips.turnOff()
+})
+
+// A tip may wait for a dialog to close.
+for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', () => updateTips())
 
 // --- Controls --------------------------------------------------------------------
 
@@ -500,10 +585,12 @@ document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return
   if ((event.target as HTMLElement).closest('input, select, textarea')) return
   const key = event.key.toLowerCase()
-  if (key === 'r') humanMove(ROLL)
+  if (key === 'escape' && tips.showing) tips.dismiss()
+  else if (key === 'r') humanMove(ROLL)
   else if (key === 'b') humanMove(PASS)
   else if (key === 'c' || (key === 'enter' && aiTurnDone && !(event.target as HTMLElement).closest('button'))) continueAfterAi()
 })
 
 applyMotion()
 restoreOrStart()
+if (firstVisit) openWelcome()

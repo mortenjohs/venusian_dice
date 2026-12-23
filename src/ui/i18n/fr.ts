@@ -46,6 +46,7 @@ export const fr: Strings = {
     close: 'Fermer',
     playAgain: 'Rejouer',
     gotIt: 'Compris',
+    replayIntro: 'Revoir l’introduction et les conseils',
     aboutBody: `
       <p><strong>Venusian Dice</strong> est une version de fan de <strong>Martian Dice</strong>, un jeu conçu par <strong>Scott Almes</strong> et publié pour la première fois en 2011 par Tasty Minstrel Games. Pour en savoir plus, et trouver le vrai jeu, va sur <a href="https://boardgamegeek.com/boardgame/99875/martian-dice" target="_blank" rel="noopener">BoardGameGeek</a>.</p>
       <p class="muted">Elle n’est pas officielle et n’a aucun lien avec l’auteur ni avec les éditeurs. Si elle te plaît, achète le jeu !</p>
@@ -173,6 +174,49 @@ export const fr: Strings = {
     </ul>
     <h3>Raccourcis</h3>
     <p><kbd>R</kbd> lancer, <kbd>B</kbd> encaisser, <kbd>C</kbd> ou <kbd>Entrée</kbd> continuer après le tour d’une IA.</p>`,
+
+  welcome: {
+    cards: [
+      {
+        title: 'Bienvenue, Vénusien !',
+        body: (f, img, target) => `
+          <p>Ta mission : enlever des Terriens. ${img('cow')} ${lower(f.cow.many)}, ${img('human')} ${lower(f.human.many)} et ${img('chicken')} ${lower(f.chicken.many)}.</p>
+          <p>Chacun son tour, on lance 13 dés. Le premier à atteindre ${target} points met fin à la partie, mais la manche est jouée jusqu’au bout, pour que chacun ait autant de tours.</p>`,
+      },
+      {
+        title: 'Lancer, garder, relancer',
+        body: (f, img) => `
+          <p>Après chaque lancer, garde <strong>tous</strong> les dés d’une même face, puis relance le reste. Les ${img('tanks')} ${lower(f.tanks.many)} sont mis de côté tout seuls.</p>
+          <p>Chaque espèce de Terriens ne peut être gardée qu’une fois par tour ; les ${img('deathray')} ${lower(f.deathray.many)}, autant que tu veux.</p>`,
+      },
+      {
+        title: 'Sache t’arrêter',
+        body: (f) => `
+          <p>Arrête-toi quand tu veux et encaisse tes points : 1 par Terrien, +3 si tu as les trois espèces.</p>
+          <p>Mais s’il y a plus ${de(lower(f.tanks.many))} que ${de(lower(f.deathray.many))} à la fin du tour, il rapporte 0 point.</p>`,
+      },
+    ],
+    step: (n, total) => `${n} / ${total}`,
+    showTips: 'Afficher des conseils pendant que je joue',
+    skip: 'Passer',
+    back: 'Retour',
+    next: 'Suivant',
+    play: 'C’est parti !',
+  },
+
+  tips: {
+    roll: () => 'Lance les dés pour commencer ton tour (raccourci R).',
+    tanks: (f) => `Les ${lower(f.tanks.many)} sont mis de côté aussitôt et ne peuvent pas être relancés. À la fin du tour, il te faut au moins autant ${de(lower(f.deathray.many))}, sinon il rapporte 0 point.`,
+    keep: (f) => `Choisis un groupe pour garder tous les dés de cette face : chaque espèce de Terriens une fois par tour, les ${lower(f.deathray.many)} autant que tu veux.`,
+    earthlings: (f) => `Chaque Terrien gardé rapporte 1 point. Garde des ${lower(f.cow.many)}, des ${lower(f.human.many)} et des ${lower(f.chicken.many)} dans le même tour pour un bonus de +3.`,
+    bank: (f) => `Encaisse pour ajouter ces points à ton score et finir ton tour (B). Relancer peut amener d’autres Terriens, ou d’autres ${lower(f.tanks.many)}.`,
+    danger: (f) => `Il y a plus ${de(lower(f.tanks.many))} que ${de(lower(f.deathray.many))} : finir le tour maintenant rapporte 0 point. Relance et garde des ${lower(f.deathray.many)} pour rattraper.`,
+    turnOver: () => 'Quand un lancer ne laisse rien à garder, ou que tous les dés sont gardés, le tour est fini. Termine-le pour marquer tes points.',
+    ai: (_f, name) => `${name} est joué par l’ordinateur. Regarde ce qu’il garde ; quand il a fini, appuie sur Continuer (C).`,
+    scores: () => 'Les points encaissés s’additionnent ici. Les règles complètes sont toujours sous Règles.',
+  },
+  tip: 'Conseil',
+  noMoreTips: 'Plus de conseils',
 
   log(e, f) {
     switch (e.type) {

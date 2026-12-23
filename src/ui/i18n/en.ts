@@ -41,6 +41,7 @@ export const en: Strings = {
     close: 'Close',
     playAgain: 'Play again',
     gotIt: 'Got it',
+    replayIntro: 'Show the intro and tips again',
     aboutBody: `
       <p><strong>Venusian Dice</strong> is a fan version of <strong>Martian Dice</strong>, designed by <strong>Scott Almes</strong> and first published in 2011 by Tasty Minstrel Games. Read more about it, and find the real thing, on <a href="https://boardgamegeek.com/boardgame/99875/martian-dice" target="_blank" rel="noopener">BoardGameGeek</a>.</p>
       <p class="muted">It is unofficial and not affiliated with the designer or the publishers. If you like it, buy the game!</p>
@@ -168,6 +169,49 @@ export const en: Strings = {
     </ul>
     <h3>Shortcuts</h3>
     <p><kbd>R</kbd> roll, <kbd>B</kbd> bank, <kbd>C</kbd> or <kbd>Enter</kbd> continue after an AI's turn.</p>`,
+
+  welcome: {
+    cards: [
+      {
+        title: 'Welcome, Venusian!',
+        body: (f, img, target) => `
+          <p>Your mission: abduct Earthlings. ${img('cow')} ${lower(f.cow.many)}, ${img('human')} ${lower(f.human.many)} and ${img('chicken')} ${lower(f.chicken.many)}.</p>
+          <p>Players take turns rolling 13 dice. The first to reach ${target} points ends the game, but the round is played to the end, so everyone gets the same number of turns.</p>`,
+      },
+      {
+        title: 'Roll, keep, roll again',
+        body: (f, img) => `
+          <p>After each roll, keep <strong>all</strong> the dice of one face, then roll the rest again. ${img('tanks')} ${f.tanks.many} are set aside by themselves.</p>
+          <p>Each kind of Earthling can be kept only once per turn; ${img('deathray')} ${lower(f.deathray.many)} as often as you like.</p>`,
+      },
+      {
+        title: 'Know when to stop',
+        body: (f) => `
+          <p>Stop whenever you like and bank your points: 1 per Earthling, +3 if you have all three kinds.</p>
+          <p>But if ${lower(f.tanks.many)} outnumber your ${lower(f.deathray.many)} when the turn ends, it scores 0.</p>`,
+      },
+    ],
+    step: (n, total) => `${n} / ${total}`,
+    showTips: 'Show tips while I play',
+    skip: 'Skip',
+    back: 'Back',
+    next: 'Next',
+    play: 'Let’s play!',
+  },
+
+  tips: {
+    roll: () => 'Roll the dice to start your turn (shortcut R).',
+    tanks: (f) => `${f.tanks.many} are set aside at once and can’t be rolled again. By the end of the turn you need at least as many ${lower(f.deathray.many)}, or it scores 0.`,
+    keep: (f) => `Pick a group to keep all the dice of that face: each kind of Earthling once per turn, ${lower(f.deathray.many)} as often as you like.`,
+    earthlings: (f) => `Each Earthling kept is worth 1 point. Keep ${lower(f.cow.many)}, ${lower(f.human.many)} and ${lower(f.chicken.many)} in one turn for a +3 bonus.`,
+    bank: (f) => `Bank to add these points to your score and end your turn (B). Rolling again may bring more Earthlings, or more ${lower(f.tanks.many)}.`,
+    danger: (f) => `${f.tanks.many} outnumber your ${lower(f.deathray.many)}, so ending the turn now scores 0. Roll again and keep ${lower(f.deathray.many)} to catch up.`,
+    turnOver: () => 'When a roll leaves nothing you can keep, or every die is kept, the turn is over. End it to score what you have.',
+    ai: (_f, name) => `${name} is played by the computer. Watch what it keeps; when it’s done, press Continue (C).`,
+    scores: () => 'Banked points add up here. The full rules are always under How to play.',
+  },
+  tip: 'Tip',
+  noMoreTips: 'No more tips',
 
   log(e, f) {
     switch (e.type) {
