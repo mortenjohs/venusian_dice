@@ -57,7 +57,7 @@ setLanguage(resolveLanguage(options.language))
 // --- Motion and the night sky ---------------------------------------------------
 
 const deviceReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-const sky = new Sky($<HTMLCanvasElement>('sky'))
+const sky = new Sky($<HTMLDivElement>('sky'))
 
 /** Animations run only if the option is on and the device doesn't ask for reduced motion. */
 const motionOn = () => options.animations && !deviceReducedMotion.matches

@@ -19,11 +19,24 @@
 #sky {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
   z-index: -1;
   pointer-events: none;
+  overflow: hidden;
+  contain: strict;
 }
+/* Drawn once (see sky.ts): nothing here is repainted while it moves. */
+.sky-stars { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sky-twinkles, .sky-snow { position: absolute; inset: 0; }
+.sky-snow[hidden] { display: none; }
+.sky-snow__sway { position: absolute; inset: 0 -24px; will-change: transform; }
+.sky-snow__layer { position: absolute; left: 0; right: 0; bottom: 0; background-repeat: repeat; will-change: transform; }
+/* A twinkle: the swollen star and a soft four-pointed glint, scaled and faded by the Web Animations API. */
+.sky-twinkle { position: absolute; width: calc(var(--len) * 2); height: calc(var(--len) * 2); opacity: 0; will-change: transform, opacity; }
+.sky-twinkle::before { content: ""; position: absolute; left: 50%; top: 50%; width: var(--dot); height: var(--dot); margin: calc(var(--dot) / -2) 0 0 calc(var(--dot) / -2); border-radius: 50%; background: #fff; opacity: 0.9; }
+.sky-twinkle::after { content: ""; position: absolute; inset: 0; opacity: 0.6;
+  background:
+    linear-gradient(#fff, #fff) center / 100% 0.8px no-repeat,
+    linear-gradient(#fff, #fff) center / 0.8px 100% no-repeat; }
 
 /* The Animations option turned off (the device's reduced-motion setting is handled below too). */
 body.no-motion .die.new { animation: none; }
